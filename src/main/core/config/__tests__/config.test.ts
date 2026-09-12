@@ -1,0 +1,585 @@
+import { describe, expect, it } from 'vitest'
+import {
+  defaultConfig,
+  fieldBoolValue,
+  fieldValue,
+  resetSection,
+  setFieldBool,
+  setFieldString,
+  validate
+} from '@main/core/config'
+import { mergeLoadedConfig } from '@main/core/config/store'
+
+describe('config', () => {
+  it('default includes every section with expected values', () => {
+    const cfg = defaultConfig()
+    expect(cfg.naming.releaseFolderTemplate).not.toBe('')
+    expect(cfg.naming.trackFileTemplate).not.toBe('')
+    expect(cfg.naming.useVariousArtistsTrackFileTemplate).toBe(true)
+    expect(cfg.naming.variousArtistsTrackFileTemplate).toBe('{trackNumber}. {artist} - {title}')
+    expect(cfg.naming.albumDescriptionTemplateId).toBe('peachfuzz')
+    expect(cfg.tools).toEqual({
+      sox: '',
+      flac: '',
+      metaflac: '',
+      lame: ''
+    })
+    expect(cfg.appearance.theme).toBe('system')
+    expect(cfg.workflow.confirmBeforeWrites).toBe(true)
+    expect(cfg.workflow.useUpcAsCatNo).toBe(true)
+    expect(cfg.workflow.autoRepairFlacIntegrity).toBe(false)
+    expect(cfg.workflow.keepExistingTagsByDefault).toBe(false)
+    expect(cfg.metadataProviders.requestTimeoutSeconds).toBe(10)
+    expect(cfg.metadataProviders.musicBrainz.enabled).toBe(true)
+    expect(cfg.metadataProviders.deezer.enabled).toBe(true)
+    expect(cfg.metadataProviders.bandcamp.enabled).toBe(true)
+    expect(cfg.metadataProviders.discogs).toEqual({ enabled: false, token: '' })
+    expect(cfg.imageHosts.catbox).toEqual({ enabled: true })
+    expect(cfg.torrentClient.allowInsecureHTTP).toBe(false)
+    expect(cfg.torrentClient.useApiKey).toBe(false)
+    expect(cfg.torrentClient.apiKey).toBe('')
+    expect(cfg.spectral.defaultSpectralIds).toBe('Random')
+    expect(cfg.spectral.defaultSpectralIdsForLossyMasters).toBe('All')
+    expect(cfg.cleanup.deleteOriginalFolder).toBe(false)
+    expect(cfg.cleanup.deleteTemporaryFiles).toBe(false)
+    expect(cfg.cleanup.deleteSpectralsAfterUpload).toBe(false)
+    expect(cfg.cleanup.archiveDirectory).toBe('')
+  })
+
+  it('resetSection restores defaults for one section', () => {
+    let cfg = defaultConfig()
+    cfg = { ...cfg, directories: { ...cfg.directories, source: '/tmp' } }
+    cfg = resetSection(cfg, 'directories')
+    expect(cfg.directories.source).toBe('')
+  })
+
+  it('loads, normalizes, and resets tool overrides without breaking old configs', () => {
+    const old = mergeLoadedConfig({ directories: { source: '/music' } })
+    expect(old.tools).toEqual(defaultConfig().tools)
+
+    const loaded = mergeLoadedConfig({
+      tools: { sox: '  /opt/tools/sox  ', mp3val: '/old/mp3val', unknown: '/bad' }
+    })
+    expect(loaded.tools.sox).toBe('/opt/tools/sox')
+    expect(loaded.tools).not.toHaveProperty('mp3val')
+    expect(loaded.tools).not.toHaveProperty('unknown')
+
+    loaded.tools.sox = '/custom/sox'
+    expect(resetSection(loaded, 'tools').tools).toEqual(defaultConfig().tools)
+  })
+
+  it('loads and updates automatic FLAC repair without enabling it for old configs', () => {
+    expect(mergeLoadedConfig({ workflow: {} }).workflow.autoRepairFlacIntegrity).toBe(false)
+    const loaded = mergeLoadedConfig({ workflow: { autoRepairFlacIntegrity: true } })
+    expect(loaded.workflow.autoRepairFlacIntegrity).toBe(true)
+    const changed = setFieldBool(defaultConfig(), 'workflow', 'autoRepairFlacIntegrity', true)
+    expect(fieldBoolValue(changed, 'workflow', 'autoRepairFlacIntegrity')).toBe(true)
+  })
+
+  it('loads, updates, and resets the existing-tag default without enabling it for old configs', () => {
+    expect(mergeLoadedConfig({ workflow: {} }).workflow.keepExistingTagsByDefault).toBe(false)
+    const loaded = mergeLoadedConfig({ workflow: { keepExistingTagsByDefault: true } })
+    expect(loaded.workflow.keepExistingTagsByDefault).toBe(true)
+    const changed = setFieldBool(defaultConfig(), 'workflow', 'keepExistingTagsByDefault', true)
+    expect(fieldBoolValue(changed, 'workflow', 'keepExistingTagsByDefault')).toBe(true)
+    expect(resetSection(changed, 'workflow').workflow.keepExistingTagsByDefault).toBe(false)
+  })
+
+  it.each(['aurora', 'plum'])('replaces retired %s theme settings', (theme) => {
+    const cfg = mergeLoadedConfig({ appearance: { theme } })
+    expect(cfg.appearance.theme).toBe('system')
+  })
+
+  it('adds the enabled catbox default when loading an older config', () => {
+    const cfg = mergeLoadedConfig({
+      imageHosts: { imgbb: { enabled: true, apiKey: 'key' } }
+    })
+    expect(cfg.imageHosts.imgbb).toEqual({ enabled: true, apiKey: 'key' })
+    expect(cfg.imageHosts.catbox).toEqual({ enabled: true })
+  })
+
+  it('keeps catbox disabled when a saved config turns it off', () => {
+    const cfg = mergeLoadedConfig({ imageHosts: { catbox: { enabled: false } } })
+    expect(cfg.imageHosts.catbox).toEqual({ enabled: false })
+  })
+
+  it('reads and updates the catbox settings toggle', () => {
+    const cfg = setFieldBool(defaultConfig(), 'imageHosts', 'catbox.enabled', false)
+    expect(fieldBoolValue(cfg, 'imageHosts', 'catbox.enabled')).toBe(false)
+  })
+
+  it('requires configured tool overrides to be absolute clean paths', () => {
+    const cfg = defaultConfig()
+    cfg.tools.sox = 'relative/sox'
+    expect(validate(cfg)).toContainEqual({
+      section: 'tools',
+      field: 'sox',
+      message: 'executable path must be an absolute, clean path'
+    })
+
+    cfg.tools.sox = '~/bin/sox'
+    expect(validate(cfg).some((issue) => issue.section === 'tools')).toBe(false)
+  })
+
+  it('validates the seeding directory path is clean', () => {
+    const cfg = defaultConfig()
+    cfg.directories.seeding = '/music/../seeding'
+    expect(validate(cfg)).toContainEqual({
+      section: 'directories',
+      field: 'seeding',
+      message: 'directory path must be clean'
+    })
+
+    cfg.directories.seeding = '/music/seeding'
+    expect(validate(cfg).some((issue) => issue.field === 'seeding')).toBe(false)
+  })
+
+  it('drops retired naming settings when loading config', () => {
+    const cfg = mergeLoadedConfig({
+      naming: {
+        releaseFolderTemplate: '{title}',
+        replaceSpacesWith: '_'
+      }
+    })
+    expect(cfg.naming.releaseFolderTemplate).toBe('{title}')
+    expect(cfg.naming.variousArtistsTrackFileTemplate).toBe('{trackNumber}. {artist} - {title}')
+    expect(cfg.naming.useVariousArtistsTrackFileTemplate).toBe(true)
+    expect(cfg.naming).not.toHaveProperty('replaceSpacesWith')
+  })
+
+  it('loads, updates, and resets the various-artists filename toggle', () => {
+    expect(mergeLoadedConfig({ naming: {} }).naming.useVariousArtistsTrackFileTemplate).toBe(true)
+    const loaded = mergeLoadedConfig({ naming: { useVariousArtistsTrackFileTemplate: false } })
+    expect(loaded.naming.useVariousArtistsTrackFileTemplate).toBe(false)
+    const changed = setFieldBool(defaultConfig(), 'naming', 'useVariousArtistsTrackFileTemplate', false)
+    expect(fieldBoolValue(changed, 'naming', 'useVariousArtistsTrackFileTemplate')).toBe(false)
+    expect(resetSection(changed, 'naming').naming.useVariousArtistsTrackFileTemplate).toBe(true)
+  })
+
+  it('does not require the various-artists template when the toggle is off', () => {
+    const cfg = defaultConfig()
+    cfg.naming.useVariousArtistsTrackFileTemplate = false
+    cfg.naming.variousArtistsTrackFileTemplate = ''
+    expect(validate(cfg).some((issue) => issue.field === 'variousArtistsTrackFileTemplate')).toBe(false)
+  })
+
+  it('drops the retired temporary directory setting when loading config', () => {
+    const cfg = mergeLoadedConfig({
+      cleanup: {
+        deleteTemporaryFiles: false,
+        temporaryDirectory: '/tmp/avaroha'
+      }
+    })
+    expect(cfg.cleanup.deleteTemporaryFiles).toBe(false)
+    expect(cfg.cleanup).not.toHaveProperty('temporaryDirectory')
+  })
+
+  it('keeps an existing workspace cleanup choice after the default changes', () => {
+    const cfg = mergeLoadedConfig({ cleanup: { deleteTemporaryFiles: true } })
+    expect(cfg.cleanup.deleteTemporaryFiles).toBe(true)
+    expect(cfg.cleanup.deleteOriginalFolder).toBe(false)
+  })
+
+  it('reads and updates the original-folder delete toggle', () => {
+    const cfg = setFieldBool(defaultConfig(), 'cleanup', 'deleteOriginalFolder', true)
+    expect(fieldBoolValue(cfg, 'cleanup', 'deleteOriginalFolder')).toBe(true)
+  })
+
+  it('loads and updates the archive folder as a local path', () => {
+    const loaded = mergeLoadedConfig({ cleanup: { archiveDirectory: '  /Music/Archive/  ' } })
+    expect(loaded.cleanup.archiveDirectory).toBe('/Music/Archive')
+
+    const next = setFieldString(defaultConfig(), 'cleanup', 'archiveDirectory', '/Other/Archive/')
+    expect(fieldValue(next, 'cleanup', 'archiveDirectory')).toBe('/Other/Archive')
+  })
+
+  it('requires the archive folder to be an absolute clean path', () => {
+    const cfg = defaultConfig()
+    cfg.cleanup.archiveDirectory = 'relative/archive'
+    expect(validate(cfg)).toContainEqual({
+      section: 'cleanup',
+      field: 'archiveDirectory',
+      message: 'archive folder must be an absolute, clean path'
+    })
+  })
+
+  it('drops the retired spectral compression setting when loading config', () => {
+    const cfg = mergeLoadedConfig({ spectral: { compress: true } })
+    expect(cfg.spectral).not.toHaveProperty('compress')
+  })
+
+  it('drops retired workflow settings when loading config', () => {
+    const cfg = mergeLoadedConfig({
+      workflow: {
+        confirmBeforeWrites: false,
+        confirmBeforeNetworkActions: false,
+        autoSaveMetadata: true,
+        showAdvancedSettings: true,
+        startInLastDirectory: true
+      }
+    })
+    expect(cfg.workflow.confirmBeforeWrites).toBe(false)
+    expect(cfg.workflow).not.toHaveProperty('confirmBeforeNetworkActions')
+    expect(cfg.workflow).not.toHaveProperty('autoSaveMetadata')
+    expect(cfg.workflow).not.toHaveProperty('showAdvancedSettings')
+    expect(cfg.workflow).not.toHaveProperty('startInLastDirectory')
+  })
+
+  it('validate catches required fields', () => {
+    let cfg = defaultConfig()
+    cfg = {
+      ...cfg,
+      trackers: {
+        ...cfg.trackers,
+        redacted: { ...cfg.trackers.redacted, enabled: true, siteUrl: '', announceUrl: '' }
+      },
+      naming: { ...cfg.naming, releaseFolderTemplate: '' }
+    }
+    const issues = validate(cfg)
+    expect(issues.some((i) => i.field === 'redacted.siteUrl')).toBe(true)
+    expect(issues.some((i) => i.field === 'redacted.announceUrl')).toBe(true)
+    expect(issues.some((i) => i.field === 'redacted.apiKey')).toBe(true)
+    expect(issues.some((i) => i.field === 'releaseFolderTemplate')).toBe(true)
+  })
+
+  it('validate requires a category under automatic torrent management', () => {
+    const cfg = defaultConfig()
+    cfg.torrentClient.enabled = true
+    cfg.torrentClient.url = 'http://127.0.0.1:8080'
+    cfg.torrentClient.useAutoTMM = true
+
+    // Without a category, ATM silently falls back to qBittorrent's default.
+    expect(validate(cfg).some((i) => i.field === 'category')).toBe(true)
+
+    cfg.torrentClient.category = 'music'
+    expect(validate(cfg).some((i) => i.field === 'category')).toBe(false)
+    // savePath is unused under ATM, so it is never required there.
+    expect(validate(cfg).some((i) => i.field === 'savePath')).toBe(false)
+  })
+
+  it('allows qBittorrent HTTP on a private LAN only after opt-in', () => {
+    const cfg = defaultConfig()
+    cfg.torrentClient.url = 'http://192.168.1.20:8080'
+    expect(validate(cfg)).toContainEqual({
+      section: 'torrentClient',
+      field: 'url',
+      message: 'WebUI URL must use HTTPS, use HTTP on localhost, or allow HTTP on a private LAN'
+    })
+
+    cfg.torrentClient.allowInsecureHTTP = true
+    expect(validate(cfg).some((issue) => issue.field === 'url')).toBe(false)
+
+    cfg.torrentClient.url = 'http://203.0.113.2:8080'
+    expect(validate(cfg).some((issue) => issue.field === 'url')).toBe(true)
+
+    cfg.torrentClient.url = 'https://192.168.1.20:8080'
+    expect(validate(cfg).some((issue) => issue.field === 'url')).toBe(false)
+
+    cfg.torrentClient.url = 'http://[::1]:8080'
+    expect(validate(cfg).some((issue) => issue.field === 'url')).toBe(false)
+  })
+
+  it('loads and updates the trusted LAN HTTP setting', () => {
+    expect(mergeLoadedConfig({ torrentClient: {} }).torrentClient.allowInsecureHTTP).toBe(false)
+    const loaded = mergeLoadedConfig({ torrentClient: { allowInsecureHTTP: true } })
+    expect(loaded.torrentClient.allowInsecureHTTP).toBe(true)
+    const changed = setFieldBool(defaultConfig(), 'torrentClient', 'allowInsecureHTTP', true)
+    expect(fieldBoolValue(changed, 'torrentClient', 'allowInsecureHTTP')).toBe(true)
+  })
+
+  it('loads, updates, validates, and resets qBittorrent API key settings', () => {
+    const old = mergeLoadedConfig({ torrentClient: { username: 'admin' } })
+    expect(old.torrentClient.useApiKey).toBe(false)
+    expect(old.torrentClient.apiKey).toBe('')
+
+    const loaded = mergeLoadedConfig({
+      torrentClient: { useApiKey: true, apiKey: 'qbt_saved' }
+    })
+    expect(loaded.torrentClient.useApiKey).toBe(true)
+    expect(loaded.torrentClient.apiKey).toBe('qbt_saved')
+
+    let cfg = setFieldBool(defaultConfig(), 'torrentClient', 'useApiKey', true)
+    cfg = setFieldString(cfg, 'torrentClient', 'apiKey', 'qbt_updated')
+    expect(fieldBoolValue(cfg, 'torrentClient', 'useApiKey')).toBe(true)
+    expect(fieldValue(cfg, 'torrentClient', 'apiKey')).toBe('qbt_updated')
+
+    cfg.torrentClient.enabled = true
+    cfg.torrentClient.url = 'http://127.0.0.1:8080'
+    cfg.transfer.enabled = true
+    cfg.torrentClient.apiKey = '  '
+    expect(validate(cfg)).toContainEqual({
+      section: 'torrentClient',
+      field: 'apiKey',
+      message: 'API key is required when qBittorrent API key authentication is on'
+    })
+
+    cfg.torrentClient.apiKey = 'not-format-checked'
+    expect(validate(cfg).some((issue) => issue.field === 'apiKey')).toBe(false)
+    expect(resetSection(cfg, 'torrentClient').torrentClient).toEqual(defaultConfig().torrentClient)
+  })
+
+  it('validate requires a save path only when there is no seedbox to fall back to', () => {
+    const cfg = defaultConfig()
+    cfg.torrentClient.enabled = true
+    cfg.torrentClient.url = 'http://127.0.0.1:8080'
+    cfg.torrentClient.useAutoTMM = false
+
+    expect(validate(cfg).some((i) => i.field === 'savePath')).toBe(true)
+
+    // A seedbox remote path is a valid fallback, so an empty savePath is fine.
+    cfg.transfer.enabled = true
+    expect(validate(cfg).some((i) => i.field === 'savePath')).toBe(false)
+
+    cfg.transfer.enabled = false
+    cfg.torrentClient.savePath = '/seed/music'
+    expect(validate(cfg).some((i) => i.field === 'savePath')).toBe(false)
+  })
+
+  it('does not apply local path rules to the seedbox remote path', () => {
+    const cfg = defaultConfig()
+    cfg.transfer.enabled = true
+    cfg.transfer.host = 'seedbox.example.com'
+    cfg.transfer.username = 'uploader'
+    cfg.transfer.password = 'secret'
+    cfg.transfer.remotePath = '/home/uploader/../seed'
+
+    expect(validate(cfg).some((i) => i.field === 'remotePath')).toBe(false)
+  })
+
+  it('validate accepts enabled tracker with defaults and credentials', () => {
+    let cfg = defaultConfig()
+    cfg = {
+      ...cfg,
+      trackers: {
+        ...cfg.trackers,
+        redacted: {
+          ...cfg.trackers.redacted,
+          enabled: true,
+          apiKey: 'key',
+          siteUrl: 'redacted.example',
+          announceUrl: 'announce.example'
+        }
+      }
+    }
+    const issues = validate(cfg)
+    expect(issues.some((i) => i.section === 'trackers')).toBe(false)
+  })
+
+  it('requires canonical hosts for enabled trackers', () => {
+    const cfg = defaultConfig()
+    cfg.trackers.redacted = {
+      ...cfg.trackers.redacted,
+      enabled: true,
+      apiKey: 'key',
+      siteUrl: 'http://example.test',
+      announceUrl: 'announce.example'
+    }
+
+    expect(validate(cfg)).toContainEqual({
+      section: 'trackers',
+      field: 'redacted.siteUrl',
+      message: 'Redacted site host is invalid'
+    })
+  })
+
+  it('rejects an invalid host even while its tracker is disabled', () => {
+    const cfg = defaultConfig()
+    cfg.trackers.redacted.siteUrl = 'ftp://example.test'
+    expect(validate(cfg)).toContainEqual({
+      section: 'trackers',
+      field: 'redacted.siteUrl',
+      message: 'Redacted site host is invalid'
+    })
+  })
+
+  it('normalizes pasted tracker URLs when a host field is updated', () => {
+    const cfg = setFieldString(
+      defaultConfig(),
+      'trackers',
+      'redacted.announceUrl',
+      '  https://Announce.Example/private-passkey/announce  '
+    )
+    expect(cfg.trackers.redacted.announceUrl).toBe('announce.example')
+  })
+
+  it('loads legacy metadata provider keys and restores Discogs settings', () => {
+    const cfg = mergeLoadedConfig({
+      metadataProviders: {
+        musicBrainzEnabled: true,
+        deezer: { enabled: true },
+        discogsEnabled: true,
+        discogsToken: 'secret',
+        discogs: { enabled: true, token: 'secret' }
+      }
+    })
+    expect(cfg.metadataProviders.musicBrainz.enabled).toBe(true)
+    expect(cfg.metadataProviders.deezer.enabled).toBe(true)
+    expect(cfg.metadataProviders.discogs).toEqual({ enabled: true, token: 'secret' })
+  })
+
+  it('reads, updates, and validates Discogs settings', () => {
+    let cfg = setFieldString(defaultConfig(), 'metadataProviders', 'discogs.token', 'secret')
+    cfg = setFieldBool(cfg, 'metadataProviders', 'discogs.enabled', true)
+    expect(fieldValue(cfg, 'metadataProviders', 'discogs.token')).toBe('secret')
+    expect(fieldBoolValue(cfg, 'metadataProviders', 'discogs.enabled')).toBe(true)
+    expect(validate(cfg).some((issue) => issue.field === 'discogs.token')).toBe(false)
+
+    cfg.metadataProviders.discogs.token = '  '
+    expect(validate(cfg)).toContainEqual({
+      section: 'metadataProviders',
+      field: 'discogs.token',
+      message: 'Discogs token is required when Discogs is enabled'
+    })
+  })
+
+  it('loads legacy flat trackers into nested shape', () => {
+    const cfg = mergeLoadedConfig({
+      trackers: {
+        enabled: true,
+        defaultTracker: 'ops',
+        apiKey: 'ops-key',
+        sessionCookie: 'ops-session'
+      }
+    })
+    expect(cfg.trackers.orpheus.enabled).toBe(true)
+    expect(cfg.trackers.orpheus.apiKey).toBe('ops-key')
+    expect(cfg.trackers.orpheus.sessionCookie).toBe('ops-session')
+    expect(cfg.trackers.redacted.enabled).toBe(false)
+  })
+
+  it('drops passkeys from saved tracker settings', () => {
+    const cfg = mergeLoadedConfig({
+      trackers: {
+        redacted: { apiKey: 'red-key', passkey: 'old-red-passkey' },
+        orpheus: { apiKey: 'ops-key', passkey: 'old-ops-passkey' }
+      }
+    })
+
+    expect(cfg.trackers.redacted.apiKey).toBe('red-key')
+    expect(cfg.trackers.orpheus.apiKey).toBe('ops-key')
+    expect(cfg.trackers.redacted).not.toHaveProperty('passkey')
+    expect(cfg.trackers.orpheus).not.toHaveProperty('passkey')
+  })
+
+  it('loads legacy torrentClients into torrentClient shape', () => {
+    const cfg = mergeLoadedConfig({
+      torrentClients: {
+        enabled: true,
+        apiURL: 'http://127.0.0.1:8080',
+        username: 'admin',
+        password: 'secret',
+        startPaused: true
+      }
+    })
+    expect(cfg.torrentClient.enabled).toBe(true)
+    expect(cfg.torrentClient.url).toBe('http://127.0.0.1:8080')
+    expect(cfg.torrentClient.username).toBe('admin')
+    expect(cfg.torrentClient.password).toBe('secret')
+    expect(cfg.torrentClient.startPaused).toBe(true)
+    expect(cfg).not.toHaveProperty('torrentClients')
+  })
+
+  it('clears spectral image hosts that do not support spectral upload', () => {
+    const cfg = mergeLoadedConfig({
+      spectral: { imageHost: 'redacted' }
+    })
+    expect(cfg.spectral.imageHost).toBe('')
+  })
+
+  it('accepts catbox as a spectral image host when enabled', () => {
+    const cfg = defaultConfig()
+    cfg.imageHosts.catbox.enabled = true
+    cfg.spectral.imageHost = 'catbox'
+    const issues = validate(cfg)
+    expect(issues.some((i) => i.section === 'spectral' && i.field === 'imageHost')).toBe(false)
+  })
+
+  it('rejects redacted cover image host for orpheus', () => {
+    let cfg = defaultConfig()
+    cfg = {
+      ...cfg,
+      trackers: {
+        ...cfg.trackers,
+        redacted: {
+          ...cfg.trackers.redacted,
+          enabled: true,
+          siteUrl: 'redacted.example',
+          announceUrl: 'announce.redacted.example',
+          apiKey: 'key'
+        },
+        orpheus: {
+          ...cfg.trackers.orpheus,
+          enabled: true,
+          siteUrl: 'orpheus.example',
+          announceUrl: 'announce.orpheus.example',
+          apiKey: 'key',
+          coverImageHost: 'redacted'
+        }
+      },
+      imageHosts: {
+        imgbb: { enabled: false, apiKey: '' },
+        catbox: { enabled: false },
+      }
+    }
+    const issues = validate(cfg)
+    expect(
+      issues.some((i) => i.section === 'trackers' && i.field === 'orpheus.coverImageHost')
+    ).toBe(true)
+  })
+
+  it('accepts redacted cover image host for redacted tracker', () => {
+    let cfg = defaultConfig()
+    cfg = {
+      ...cfg,
+      trackers: {
+        ...cfg.trackers,
+        redacted: {
+          ...cfg.trackers.redacted,
+          enabled: true,
+          siteUrl: 'redacted.example',
+          announceUrl: 'announce.redacted.example',
+          apiKey: 'key',
+          coverImageHost: 'redacted'
+        }
+      },
+      imageHosts: {
+        imgbb: { enabled: false, apiKey: '' },
+        catbox: { enabled: false },
+      }
+    }
+    const issues = validate(cfg)
+    expect(
+      issues.some((i) => i.section === 'trackers' && i.field === 'redacted.coverImageHost')
+    ).toBe(false)
+  })
+
+  it('keeps the redacted cover host while old tracker URLs await migration', () => {
+    const cfg = mergeLoadedConfig({
+      trackers: {
+        redacted: {
+          enabled: true,
+          siteUrl: 'https://site.example/torrents.php',
+          announceUrl: 'https://announce.example/private-key/announce',
+          apiKey: 'key',
+          coverImageHost: 'redacted'
+        }
+      },
+      imageHosts: { redacted: { enabled: true } }
+    })
+
+    expect(cfg.trackers.redacted.coverImageHost).toBe('redacted')
+  })
+
+  it('clears invalid cover image hosts when loading config', () => {
+    const cfg = mergeLoadedConfig({
+      trackers: {
+        orpheus: { coverImageHost: 'redacted' }
+      },
+      imageHosts: {
+        imgbb: { enabled: false, apiKey: '' },
+        catbox: { enabled: false },
+      }
+    })
+    expect(cfg.trackers.orpheus.coverImageHost).toBe('')
+  })
+})

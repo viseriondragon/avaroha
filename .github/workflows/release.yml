@@ -1,0 +1,83 @@
+name: Release
+
+# Builds installers for macOS, Windows, and Linux and publishes them to a
+# GitHub Release for the current package.json version (tag vX.Y.Z). Run it
+# manually from the Actions tab ("Run workflow").
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  create-release:
+    name: Create draft release
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.meta.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v5
+      - id: meta
+        run: echo "tag=v$(node -p "require('./package.json').version")" >> "$GITHUB_OUTPUT"
+      - name: Create draft release if missing
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="${{ steps.meta.outputs.tag }}"
+          if gh release view "$tag" >/dev/null 2>&1; then
+            echo "Release $tag already exists — reusing it."
+          else
+            notes=$'Cross-tracker upload and cross-post tool for RED / OPS / DesiGaane.\n\n**Avaroha** is a fork of [gravlax7/gravlax](https://github.com/gravlax7/gravlax) that adds DesiGaane (DG) as a third Gazelle tracker and a Crosspost mode for reposting a release between RED, OPS, and DG. All credit for the original application belongs to the upstream Gravlax project.\n\nInstallers are unsigned — approve them in your OS (on Windows: More info → Run anyway). The app needs SoX, FLAC, and LAME on PATH.'
+            gh release create "$tag" --draft --title "Avaroha $tag" --notes "$notes"
+          fi
+
+  package:
+    name: Package ${{ matrix.name }}
+    needs: create-release
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: macOS
+            os: macos-latest
+            args: --mac
+          - name: Windows
+            os: windows-latest
+            args: --win
+          - name: Linux
+            os: ubuntu-latest
+            args: --linux
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.3.14
+      - run: bun install --frozen-lockfile
+      - name: Build and publish ${{ matrix.name }} installers
+        env:
+          GH_TOKEN: ${{ github.token }}
+          # No Apple Developer ID; the afterPack hook applies a complete ad-hoc
+          # signature instead, so keep electron-builder from hunting for a cert.
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+        run: |
+          bun run build
+          bunx electron-builder ${{ matrix.args }} --publish always
+
+  publish:
+    name: Publish release
+    needs: [create-release, package]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - name: Mark the release published
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release edit "${{ needs.create-release.outputs.tag }}" --draft=false --latest

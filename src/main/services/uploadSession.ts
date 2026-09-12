@@ -1,0 +1,1923 @@
+import { access, rm } from 'node:fs/promises'
+import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
+import { isDeepStrictEqual } from 'node:util'
+import { validateLossyMasterReport } from '@shared/upload/lossyReport'
+import type { Config } from '@shared/types/config'
+import type {
+  MetadataSelection,
+  MetadataUrlResolution,
+  NotifyPayload,
+  Release,
+  SeedSnapshot,
+  SourceMedia,
+  TrackerGroupDetail,
+  TrackerGroupSearchSnapshot,
+  TranscodeInspection,
+  TranscodeJobResult,
+  TranscodeOption,
+  UploadFlowStateJSON,
+  UploadStartEntries,
+  UploadSnapshot,
+  UploadTrackerId
+} from '@shared/types'
+import {
+  clearMetadataSelection,
+  clearFileChecks,
+  clearTagsRelease,
+  defaultMetadataSelection,
+  isKeepExistingSelection,
+  markBackgroundTaskCompleted,
+  markBackgroundTaskFailed,
+  markBackgroundTaskProgress,
+  markBackgroundTaskRunning,
+  resetBackgroundTask,
+  selectSourcePath,
+  setCurrentStep,
+  setFileChecks,
+  setFileChecksRunning,
+  setLossyComment,
+  setLossyMaster,
+  setSpectralIds,
+  setDefaultSpectralIds,
+  setSourceMedia,
+  setProvider,
+  setMetadataBaseline,
+  setMetadataProviders,
+  setMetadataSelection,
+  setTagsCursor,
+  setTagsCurrent,
+  setTagsCurrentFailed,
+  setTagsCurrentLoading,
+  setTagsRelease,
+  setTagsReleaseFailed,
+  setTagsReleaseLoading,
+  setTagsReleaseManual,
+  setTranscodeEssentialOnly,
+  setTranscodeInspection,
+  setTranscodeJobs,
+  setTranscodePhase,
+  setTranscodeSelection,
+  updateTranscodeJob,
+  setWorkspacePath,
+  restoreState,
+  newState,
+  stepIndex,
+  type State,
+  task as getTask,
+  ensureUploadReport,
+  fingerprintUploadInputs,
+  hostCoverImagesForSubmit,
+  mergeConcurrentUploadReport,
+  setUpload,
+  updateUploadReport,
+  setGroupSearch,
+  beginSubmit,
+  failUploadReport,
+  finishSubmit,
+  patchSubmission,
+  setSpectralBbcode,
+  searchTrackerGroups,
+  fetchTorrentGroupDetail,
+  resolveTorrentIdToGroupId,
+  groupSearchRequest,
+  setSeed,
+  initializeFiles,
+  reconcilePayloadPaths,
+  setEmbeddedCoverArtCount,
+  setSourceRestoreStatus,
+  setKeepExistingFileChoices,
+  emptyFileChecks
+} from '@main/core/uploadflow'
+import { runSeed, seedFormatsFromUpload } from '@main/services/seedService'
+import { planSubmissions, runSubmissions } from '@main/services/uploadSubmit'
+import { hostSpectralsForUpload } from '@main/core/tools/upload/spectralHosting'
+import {
+  pendingUploadTrackerIds,
+  validateTrackerHealth,
+  validatePreparedUploadFormats,
+  validateSelectedTranscodes,
+  validateUploadReport,
+  validateUploadTargets
+} from '@shared/upload/validation'
+import { healthcheckTrackers } from '@main/core/tools/trackers/health'
+import { assertToolHealth } from '@main/services/healthcheck'
+import {
+  convertFolder,
+  inspectTranscode,
+  transcodeFolder
+} from '@main/core/tools/transcode'
+import {
+  copyFolderToUploadWorkspace,
+  readUploadFlow,
+  readUploadWorkspaceSource,
+  removeUploadWorkspace,
+  removeOtherUploadWorkspacesForSource,
+  archiveMusicFolders,
+  uploadWorkspaceBelongsToUserData,
+  uploadWorkspaceRootForPath,
+  clearWorkspace,
+  workspaceSize,
+  sourceRestoreStatus
+} from '@main/core/appdata/workspace'
+import { expandPath } from '@main/core/config/paths'
+import { saveUploadedRelease } from '@main/core/appdata/uploadHistory'
+import { generateSpectrals, listSpectralPairs } from '@main/core/tools/spectrals/generate'
+import { spectralIdsForRelease } from '@shared/upload/spectralIds'
+import {
+  quarantineReleaseEntry,
+  restoreQuarantinedReleaseEntry,
+  assertUploadFormatsReady,
+  runFileChecks
+} from '@main/core/fileChecks'
+import { detectSourceMedia } from '@main/core/tools/diagnostics/sourceMedia'
+import { createEnabledTrackers } from '@main/core/tools/trackers'
+import { extractAlbumReleaseWithEmbeddedCoverArt } from '@main/core/tags/extract'
+import { discoverFLACFiles } from '@main/core/tools/flacFiles'
+import { enumerateReleasePaths } from '@main/core/tools/releaseFiles'
+import { buildFilesRenamePlan, renderReleaseFolderName } from '@shared/upload/naming'
+import { METADATA_PROVIDER_MANUAL } from '@shared/types/upload'
+import { isNamedMainArtist } from '@shared/upload/artists'
+import { TaskScope, isAbortError, type TaskHandle } from '@main/services/taskSlot'
+import { UploadSessionRuntime, type UploadSessionRuntimeDeps } from '@main/services/uploadSessionRuntime'
+import { UploadSessionFileChanges } from '@main/services/uploadSessionFileChanges'
+import { evaluateStepNavigation } from '@shared/upload/workflow'
+import { flacIntegrityRepairAllowed } from '@shared/upload/fileChecks'
+import { listUploadStartEntries } from '@main/services/uploadStartService'
+import type { UploadStatsRecord } from '@main/services/uploadStatsService'
+import type { ToolResolver } from '@main/core/tools/binaries'
+
+const FILE_CHECKS_STEP = stepIndex('file-checks') ?? 0
+
+function pathIsInside(parent: string, candidate: string): boolean {
+  const pathFromParent = relative(parent, candidate)
+  return (
+    pathFromParent === '' ||
+    (!isAbsolute(pathFromParent) &&
+      pathFromParent !== '..' &&
+      !pathFromParent.startsWith(`..${sep}`))
+  )
+}
+
+export interface UploadSessionDeps extends UploadSessionRuntimeDeps {
+  appVersion: string
+  recordUploadStatistic?: (record: UploadStatsRecord) => Promise<void>
+  trashItem: (path: string) => Promise<void>
+  tools: ToolResolver
+}
+
+export class UploadSession {
+  private readonly runtime: UploadSessionRuntime
+  private tasks = new TaskScope()
+  private spectrals = this.tasks.slot('spectrals')
+  private fileChecks = this.tasks.slot('file-checks')
+  private metadata = this.tasks.slot('metadata')
+  private tags = this.tasks.slot('tags')
+  private transcode = this.tasks.slot('transcode')
+  private tagsCurrent = this.tasks.slot('tags-current')
+  private groupSearch = this.tasks.slot('group-search')
+  private submit = this.tasks.slot('submit')
+  private seed = this.tasks.slot('seed')
+  private fileChanges = this.tasks.slot('file-changes')
+  private readonly fileChangesService: UploadSessionFileChanges
+
+  constructor(private readonly deps: UploadSessionDeps) {
+    this.runtime = new UploadSessionRuntime(deps)
+    this.fileChangesService = new UploadSessionFileChanges(
+      {
+        getState: () => this.state,
+        apply: (next, options) => this.apply(next, options),
+        persistNow: () => this.persistNow(),
+        getConfig: () => this.deps.getConfig(),
+        tools: this.deps.tools,
+        createWorkspaceGuard: (workspacePath) => {
+          const generation = this.tasks.generation
+          return () => this.stillOnWorkspace(generation, workspacePath)
+        },
+        cancelGeneratedWork: () => {
+          this.transcode.cancel()
+          this.groupSearch.cancel()
+        },
+        startTranscodeInspection: () => this.startTranscodeInspectIfReady(),
+        ensureTranscodeInspection: () => this.ensureTranscodeInspection(),
+        runFileChecksAndWait: () => this.runFileChecksAndWait(),
+        fileChecksNeedAttention: () => this.fileChecksNeedAttention(),
+        goToFileChecks: () => {
+          this.apply(setCurrentStep(this.state, FILE_CHECKS_STEP))
+        },
+        refreshSourceRestoreStatus: () => this.refreshSourceRestoreStatus(),
+        notify: (level, message) => this.notify(level, message)
+      },
+      this.fileChanges
+    )
+  }
+
+  private get state(): State {
+    return this.runtime.current
+  }
+
+  getState(): UploadFlowStateJSON {
+    return this.runtime.getState()
+  }
+
+  private notify(level: NotifyPayload['level'], message: string): void {
+    this.runtime.notify(level, message)
+  }
+
+  async flushPersist(): Promise<void> {
+    await this.runtime.flushPersist()
+  }
+
+  /**
+   * Write the snapshot now, whether or not one was pending.
+   *
+   * `flushPersist` only drains an existing debounce, so it writes nothing after
+   * an `apply({ persist: false })`. Uploads apply that way for their progress
+   * ticks, and a torrent that exists on the tracker has to reach disk before
+   * the next one starts — otherwise a crash loses the record and the retry
+   * uploads it twice.
+   */
+  private async persistNow(): Promise<void> {
+    await this.runtime.persistNow()
+  }
+
+  private apply(next: State, options: { persist?: boolean } = {}): void {
+    this.runtime.apply(next, options)
+  }
+
+  cancelAll(): void {
+    this.tasks.invalidateAll()
+  }
+
+  /** Guard for tasks that are only meaningful for the workspace they started on. */
+  private stillOn(workspacePath: string): () => boolean {
+    return () => this.state.draft.workspacePath === workspacePath
+  }
+
+  /** True only while the selected source has not changed since this work began. */
+  private stillOnSource(generation: number, sourcePath: string): boolean {
+    return generation === this.tasks.generation && this.state.draft.sourcePath === sourcePath
+  }
+
+  /** True only while the exact workspace has not changed since this work began. */
+  private stillOnWorkspace(generation: number, workspacePath: string): boolean {
+    return (
+      generation === this.tasks.generation &&
+      this.state.draft.workspacePath === workspacePath
+    )
+  }
+
+  async setCurrentStep(index: number, confirmedWrites = false): Promise<{ ok: true } | { ok: false; error: string; needsConfirmation?: boolean }> {
+    const phase = this.state.files.apply.phase
+    if (phase === 'applying' || phase === 'restoring') {
+      return { ok: false, error: 'Wait for file changes to finish.' }
+    }
+    const navigation = evaluateStepNavigation(this.state, index)
+    if (!navigation.ok) return navigation
+    index = navigation.index
+    const from = this.state.currentStep
+    const transcodeIdx = stepIndex('transcode')
+    const uploadIdx = stepIndex('upload')
+    const seedIdx = stepIndex('seed')
+    const tagsIdx = stepIndex('tags')
+    const metadataIdx = stepIndex('metadata')
+    if (tagsIdx !== null && from <= tagsIdx && index > tagsIdx) {
+      const applied = await this.applyTagsAndNames(confirmedWrites)
+      if (!applied.ok) return applied
+      if (transcodeIdx !== null && index > transcodeIdx && this.state.transcode.phase === 'idle') {
+        index = transcodeIdx
+      }
+    }
+    const defaultedMetadata =
+      metadataIdx !== null && index === metadataIdx && !this.state.metadata.selected
+    const next = defaultedMetadata
+      ? setMetadataSelection(
+          this.state,
+          defaultMetadataSelection(this.deps.getConfig().workflow.keepExistingTagsByDefault)
+        )
+      : this.state
+    this.apply(
+      setCurrentStep(
+        defaultedMetadata && isKeepExistingSelection(next.metadata.selected)
+          ? setKeepExistingFileChoices(next)
+          : next,
+        index
+      )
+    )
+    if (defaultedMetadata) void this.startTagsReleaseIfNeeded()
+    if (transcodeIdx !== null && from <= transcodeIdx && index > transcodeIdx) {
+      void this.runTranscode({ quiet: true })
+    }
+    if (uploadIdx !== null && index === uploadIdx) {
+      void this.ensureUploadReport()
+    }
+    if (seedIdx !== null && index === seedIdx && this.state.upload.phase === 'done') {
+      if (this.state.seed.phase === 'idle') {
+        void this.startSeed()
+      }
+    }
+    return { ok: true }
+  }
+
+  async ensureUploadReport(): Promise<void> {
+    if (!this.flacIntegrityPassed() && this.state.upload.phase !== 'submitting' && this.state.upload.phase !== 'done') return
+    const generation = this.tasks.generation
+    const workspacePath = this.state.draft.workspacePath
+
+    for (;;) {
+      if (!this.stillOnWorkspace(generation, workspacePath)) return
+
+      const before = this.state
+      const cfg = this.deps.getConfig()
+      const fingerprint = fingerprintUploadInputs(before, cfg, this.deps.appVersion)
+      const built = await ensureUploadReport(before, cfg, this.deps.appVersion)
+
+      if (!this.stillOnWorkspace(generation, workspacePath)) return
+      const latest = this.state
+
+      // A second submit may have passed its own report check while this build
+      // was reading files. Its fixed payload must not be changed underneath it.
+      if (
+        before.upload.phase !== 'submitting' &&
+        before.upload.phase !== 'done' &&
+        (latest.upload.phase === 'submitting' || latest.upload.phase === 'done')
+      ) {
+        return
+      }
+
+      const latestFingerprint = fingerprintUploadInputs(
+        latest,
+        this.deps.getConfig(),
+        this.deps.appVersion
+      )
+      if (latestFingerprint !== fingerprint) continue
+      if (built === before) return
+
+      this.apply(
+        setUpload(
+          latest,
+          mergeConcurrentUploadReport(before.upload, built.upload, latest.upload)
+        )
+      )
+      return
+    }
+  }
+
+  updateUploadReport(patch: Partial<UploadSnapshot>): void {
+    this.apply(updateUploadReport(this.state, patch))
+  }
+
+  async searchTrackerGroups(options: { force?: boolean } = {}): Promise<void> {
+    const cfg = this.deps.getConfig()
+    const upload = this.state.upload
+    const request = groupSearchRequest(upload, cfg)
+    const { trackerIds, queryStrings, fingerprint } = request
+
+    const current = upload.groupSearch
+    if (
+      !options.force &&
+      current &&
+      current.fingerprint === fingerprint &&
+      (current.status === 'done' || current.status === 'running')
+    ) {
+      return
+    }
+
+    const running: TrackerGroupSearchSnapshot = {
+      status: 'running',
+      queryStrings,
+      trackerIds,
+      fingerprint,
+      results: current?.fingerprint === fingerprint ? (current.results ?? []) : [],
+      searchedAt: current?.searchedAt
+    }
+    this.apply(setGroupSearch(this.state, running), { persist: false })
+
+    await this.groupSearch.run(
+      async (task) => {
+        const result = await searchTrackerGroups(cfg, request, task.signal)
+        if (!task.fresh()) return
+        this.apply(setGroupSearch(this.state, result))
+      },
+      {
+        onError: (err) => {
+          this.apply(
+            setGroupSearch(this.state, {
+              status: 'failed',
+              queryStrings,
+              trackerIds,
+              fingerprint,
+              results: running.results,
+              error: String((err as Error).message ?? err),
+              searchedAt: Date.now()
+            })
+          )
+        }
+      }
+    )
+  }
+
+  async fetchTorrentGroup(
+    trackerId: UploadTrackerId,
+    groupId: number
+  ): Promise<TrackerGroupDetail> {
+    return fetchTorrentGroupDetail(this.deps.getConfig(), trackerId, groupId)
+  }
+
+  async resolveTorrentGroupId(
+    trackerId: UploadTrackerId,
+    torrentId: number
+  ): Promise<number | null> {
+    return resolveTorrentIdToGroupId(this.deps.getConfig(), trackerId, torrentId)
+  }
+
+  async submitUpload(): Promise<{ ok: true } | { ok: false; error: string }> {
+    if (!this.flacIntegrityPassed()) {
+      const error = 'Repair failed FLAC integrity checks before uploading.'
+      this.apply(failUploadReport(this.state, error))
+      this.notify('error', error)
+      return { ok: false, error }
+    }
+    let cfg = this.deps.getConfig()
+    const transcodeError = validateSelectedTranscodes(this.state.transcode)
+    if (transcodeError) {
+      this.apply(failUploadReport(this.state, transcodeError))
+      this.notify('error', transcodeError)
+      return { ok: false, error: transcodeError }
+    }
+
+    // Rebuild from the finished jobs at the last safe moment. This closes the
+    // gap where the Upload screen opened before its background transcodes did.
+    await this.ensureUploadReport()
+    cfg = this.deps.getConfig()
+
+    const pendingTrackerIds = pendingUploadTrackerIds(this.state.upload)
+
+    const error =
+      validatePreparedUploadFormats(this.state) ??
+      validateUploadReport(this.state.upload) ??
+      validateLossyMasterReport(this.state.draft) ??
+      validateUploadTargets(this.state.upload, cfg, pendingTrackerIds)
+    if (error) {
+      this.apply(failUploadReport(this.state, error))
+      this.notify('error', error)
+      return { ok: false, error }
+    }
+
+    let outcome: { ok: true } | { ok: false; error: string } = {
+      ok: false,
+      error: 'Upload was cancelled.'
+    }
+
+    await this.submit.run(
+      async (task) => {
+        const trackerRows = await healthcheckTrackers(cfg, pendingTrackerIds, 'upload')
+        if (!task.fresh()) return
+        const trackerHealthError = validateTrackerHealth(trackerRows, pendingTrackerIds)
+        if (trackerHealthError) {
+          this.apply(failUploadReport(this.state, trackerHealthError))
+          this.notify('error', trackerHealthError)
+          outcome = { ok: false, error: trackerHealthError }
+          return
+        }
+
+        const workspacePath = this.state.draft.workspacePath
+
+        const hostingError = await this.hostImagesForSubmit(cfg, pendingTrackerIds, task)
+        if (!task.fresh()) return
+        if (hostingError) {
+          this.apply(failUploadReport(this.state, hostingError))
+          this.notify('error', hostingError)
+          outcome = { ok: false, error: hostingError }
+          return
+        }
+
+        await assertUploadFormatsReady(
+          this.state.upload.formats ?? [],
+          this.state.fileChecks.structure.approvedPaths
+        )
+        if (!task.fresh()) return
+
+        this.apply(beginSubmit(this.state, planSubmissions(this.state.upload)))
+        await this.persistNow()
+
+        await runSubmissions({
+          cfg,
+          upload: this.state.upload,
+          submissions: this.state.upload.submissions ?? [],
+          workspacePath,
+          lossyMaster: this.state.draft.lossyMaster,
+          lossyComment: this.state.draft.lossyComment,
+          sourceUrl: this.state.metadata.selected?.url?.trim() ?? '',
+          spectralBbcode: this.state.upload.spectralBbcode ?? '',
+          approvedStructurePaths: this.state.fileChecks.structure.approvedPaths,
+          signal: task.signal,
+          fresh: () => task.fresh(),
+          onPatch: (id, patch) => {
+            if (!task.fresh()) return
+            this.apply(patchSubmission(this.state, id, patch), { persist: false })
+          },
+          // A torrent that exists on the tracker must survive a crash on the
+          // next format, or the retry would upload it a second time.
+          onCommit: () => this.persistNow(),
+          onSuccess: async (submission) => {
+            if (!this.deps.recordUploadStatistic) return
+            try {
+              await this.deps.recordUploadStatistic({
+                workspacePath,
+                formatId: submission.formatId,
+                trackerId: submission.trackerId
+              })
+            } catch (err) {
+              const message = err instanceof Error ? err.message : String(err)
+              this.notify('warning', `Could not update upload statistics: ${message}`)
+            }
+          },
+          onGroupId: (trackerId, groupId) => {
+            if (!task.fresh()) return
+            this.apply(
+              updateUploadReport(this.state, {
+                groupIds: { ...(this.state.upload.groupIds ?? {}), [trackerId]: groupId }
+              }),
+              { persist: false }
+            )
+          }
+        })
+        if (!task.fresh()) return
+
+        this.apply(finishSubmit(this.state))
+        await this.persistNow()
+
+        const succeeded = (this.state.upload.submissions ?? []).filter(
+          (sub) => sub.status === 'done'
+        )
+        this.reportSubmitOutcome(succeeded.length)
+        await this.cleanupAfterSubmit(cfg)
+
+        if (succeeded.length === 0) {
+          outcome = { ok: false, error: this.state.upload.error ?? 'No uploads succeeded.' }
+          return
+        }
+
+        outcome = { ok: true }
+        const seedIdx = stepIndex('seed')
+        if (seedIdx !== null) this.apply(setCurrentStep(this.state, seedIdx))
+        void this.startSeed()
+      },
+      {
+        onError: (err) => {
+          const message = err instanceof Error ? err.message : String(err)
+          this.apply(failUploadReport(this.state, message))
+          this.notify('error', `Upload failed: ${message}`)
+          outcome = { ok: false, error: message }
+        }
+      }
+    )
+
+    return outcome
+  }
+
+  /** Cover and spectrals, hosted before the first tracker call. */
+  private async hostImagesForSubmit(
+    cfg: Config,
+    trackerIds: readonly UploadTrackerId[],
+    task: TaskHandle
+  ): Promise<string | null> {
+    const hosted = await hostCoverImagesForSubmit(this.state, cfg, trackerIds)
+    if (!task.fresh()) return null
+    if (!isDeepStrictEqual(hosted.hostedCoverImages, this.state.upload.hostedCoverImages ?? {})) {
+      this.apply(
+        updateUploadReport(this.state, { hostedCoverImages: hosted.hostedCoverImages }),
+        { persist: false }
+      )
+      await this.persistNow()
+    }
+    if (hosted.error) return hosted.error
+
+    if ((this.state.upload.spectralBbcode ?? '') !== '') return null
+
+    const spectrals = await hostSpectralsForUpload(
+      cfg,
+      this.state.draft.workspacePath,
+      this.state.draft.spectralIds,
+      task.signal
+    )
+    if (!task.fresh()) return null
+    if (spectrals.error) return spectrals.error
+
+    this.apply(setSpectralBbcode(this.state, spectrals.bbcode))
+    return null
+  }
+
+  private reportSubmitOutcome(succeeded: number): void {
+    const submissions = this.state.upload.submissions ?? []
+    if (succeeded === submissions.length && succeeded > 0) {
+      this.notify('success', `Uploaded ${succeeded} torrent${succeeded === 1 ? '' : 's'}.`)
+      return
+    }
+    if (succeeded > 0) {
+      this.notify('warning', `${succeeded} of ${submissions.length} uploads succeeded.`)
+      return
+    }
+    this.notify('error', this.state.upload.error ?? 'No uploads succeeded.')
+  }
+
+  private async cleanupAfterSubmit(cfg: Config): Promise<void> {
+    if (!cfg.cleanup.deleteSpectralsAfterUpload) return
+    // A retry needs the spectrals if hosting has to be redone, so only clear
+    // them once nothing is left to send.
+    if (this.state.upload.phase !== 'done') return
+    try {
+      await rm(join(uploadWorkspaceRootForPath(this.state.draft.workspacePath), 'Spectrals'), {
+        recursive: true,
+        force: true
+      })
+    } catch {
+      // Disk hygiene; not worth failing a completed upload over.
+    }
+  }
+
+  async startSeed(): Promise<void> {
+    const cfg = this.deps.getConfig()
+    const formats = seedFormatsFromUpload(this.state.upload)
+    const seedingEnabled =
+      cfg.transfer.enabled || cfg.directories.seeding.trim() !== '' || cfg.torrentClient.enabled
+    if (!seedingEnabled) {
+      this.apply(setSeed(this.state, { phase: 'done', tasks: [], error: undefined }))
+      this.notify('info', 'Seedbox, seeding folder and torrent client are all off — nothing to seed.')
+      return
+    }
+
+    const previousTasks = this.state.seed.tasks
+    await this.seed.run(
+      async (task) => {
+        const result = await runSeed({
+          cfg,
+          formats,
+          previousTasks,
+          signal: task.signal,
+          onProgress: (seed) => {
+            if (!task.fresh()) return
+            this.apply(setSeed(this.state, seed), { persist: false })
+          }
+        })
+        if (!task.fresh()) return
+        this.apply(setSeed(this.state, result))
+        if (result.phase === 'failed') {
+          this.notify('warning', result.error ?? 'Seeding finished with errors.')
+        } else if (result.tasks.length > 0) {
+          this.notify('success', 'Seeding finished.')
+        }
+      },
+      {
+        onError: (err) => {
+          const message = err instanceof Error ? err.message : String(err)
+          this.apply(setSeed(this.state, { ...this.state.seed, phase: 'failed', error: message }))
+          this.notify('error', `Seeding failed: ${message}`)
+        }
+      }
+    )
+  }
+
+  /** Records a completed release before dropping its working copy. */
+  async finish(): Promise<{ ok: true } | { ok: false; error: string }> {
+    const seed = this.state.seed
+    if (seed.phase !== 'done') {
+      return { ok: false, error: 'Finish seeding before completing this upload.' }
+    }
+
+    const upload = this.state.upload
+    const record = {
+      kind: 'uploaded' as const,
+      name: basename(this.state.draft.sourcePath),
+      sourcePath: this.state.draft.sourcePath,
+      completedAt: Date.now(),
+      sourceExists: true,
+      artists: [
+        ...new Set((upload.artists ?? []).filter(isNamedMainArtist).map((artist) => artist.name.trim()))
+      ],
+      title: upload.title,
+      year: upload.year,
+      submissions: (upload.submissions ?? [])
+        .filter((submission) => submission.status === 'done')
+        .map((submission) => ({
+          trackerId: submission.trackerId,
+          label: submission.label,
+          url: submission.url,
+          torrentId: submission.torrentId,
+          groupId: submission.groupId
+        }))
+    }
+    try {
+      await this.persistNow()
+    } catch (err) {
+      const error = `Could not save upload history: ${String(err)}`
+      this.notify('error', error)
+      return { ok: false, error }
+    }
+
+    const cfg = this.deps.getConfig()
+    const archive = await this.archiveAfterFinish(cfg)
+    if (!archive.ok) {
+      this.notify('error', archive.error)
+      return archive
+    }
+
+    try {
+      await saveUploadedRelease(this.deps.userDataPath, record)
+    } catch (err) {
+      if (archive.destinations.length > 0) {
+        const workspaceRoot = uploadWorkspaceRootForPath(this.state.draft.workspacePath)
+        await archiveMusicFolders(workspaceRoot, archive.destinations).catch(() => undefined)
+      }
+      const error = `Could not save upload history: ${String(err)}`
+      this.notify('error', error)
+      return { ok: false, error }
+    }
+
+    if (archive.destinations.length > 0) {
+      this.notify(
+        'success',
+        `Archived ${archive.destinations.length} music folder${archive.destinations.length === 1 ? '' : 's'}.`
+      )
+    }
+
+    await this.trashOriginalAfterFinish(cfg)
+
+    this.cancelAll()
+    await this.cleanupAfterSeed(cfg, seed)
+    this.apply(newState())
+    return { ok: true }
+  }
+
+  private async trashOriginalAfterFinish(cfg: Config): Promise<void> {
+    if (!cfg.cleanup.deleteOriginalFolder) return
+
+    const sourcePath = this.state.draft.sourcePath
+    const resolved = resolve(sourcePath)
+    if (!sourcePath || !isAbsolute(sourcePath) || dirname(resolved) === resolved) {
+      this.notify('warning', 'Original folder kept — its path is not safe to trash.')
+      return
+    }
+
+    try {
+      await this.deps.trashItem(resolved)
+      this.notify('info', 'Original folder moved to Trash.')
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err)
+      this.notify('warning', `Original folder kept — could not move it to Trash: ${message}`)
+    }
+  }
+
+  private async archiveAfterFinish(
+    cfg: Config
+  ): Promise<{ ok: true; destinations: string[] } | { ok: false; error: string }> {
+    const configuredRoot = cfg.cleanup.archiveDirectory.trim()
+    if (!configuredRoot) return { ok: true, destinations: [] }
+
+    const workspacePath = this.state.draft.workspacePath
+    if (!workspacePath) {
+      return {
+        ok: false,
+        error: 'Could not archive music folders: the workspace path is missing.'
+      }
+    }
+    const expanded = expandPath(configuredRoot)
+    if (!expanded.ok || !expanded.path) {
+      return { ok: false, error: 'Could not archive music folders: the archive path is invalid.' }
+    }
+
+    try {
+      const workspaceRoot = resolve(uploadWorkspaceRootForPath(workspacePath))
+      const archiveRoot = resolve(expanded.path)
+      if (pathIsInside(workspaceRoot, archiveRoot)) {
+        return {
+          ok: false,
+          error: 'Could not archive music folders: choose a folder outside the workspace.'
+        }
+      }
+      const transcodes: string[] = []
+      for (const job of this.state.transcode.jobs ?? []) {
+        if (job.status !== 'succeeded' || !job.outputPath) continue
+        const outputPath = resolve(job.outputPath)
+        if (dirname(outputPath) !== workspaceRoot || basename(outputPath) === 'Spectrals') continue
+        try {
+          await access(outputPath)
+        } catch (err) {
+          if ((err as NodeJS.ErrnoException).code === 'ENOENT') continue
+          throw err
+        }
+        transcodes.push(outputPath)
+      }
+
+      const destinations = await archiveMusicFolders(archiveRoot, [workspacePath, ...transcodes])
+      return { ok: true, destinations }
+    } catch (err) {
+      if ((err as NodeJS.ErrnoException).code === 'ENOENT') {
+        return {
+          ok: false,
+          error: 'Could not archive music folders: the FLAC folder no longer exists.'
+        }
+      }
+      const message = err instanceof Error ? err.message : String(err)
+      return { ok: false, error: `Could not archive music folders: ${message}` }
+    }
+  }
+
+  /**
+   * Drops the working copy once the release is somewhere else.
+   *
+   * Guarded hard: the workspace holds the only copy of the transcodes, so this
+   * runs only when every transfer or copy actually landed.
+   */
+  private async cleanupAfterSeed(cfg: Config, seed: SeedSnapshot): Promise<void> {
+    if (!cfg.cleanup.deleteTemporaryFiles) return
+    if (seed.phase !== 'done') return
+
+    const placements = seed.tasks.filter((t) => t.kind === 'transfer' || t.kind === 'copy')
+    if (placements.length === 0) return
+    if (!placements.every((t) => t.status === 'done')) return
+
+    const workspacePath = this.state.draft.workspacePath
+    if (!workspacePath) return
+    const workspaceRoot = uploadWorkspaceRootForPath(workspacePath)
+    const manualTorrentInWorkspace =
+      !cfg.torrentClient.enabled &&
+      (this.state.upload.submissions ?? []).some(
+        (submission) =>
+          submission.status === 'done' &&
+          submission.torrentPath &&
+          pathIsInside(workspaceRoot, submission.torrentPath)
+      )
+    if (manualTorrentInWorkspace) {
+      this.notify('info', 'Working copy kept — its torrent files still need manual injection.')
+      return
+    }
+    try {
+      await removeUploadWorkspace(workspaceRoot)
+      this.notify(
+        'info',
+        'Working copy removed — the release now lives at its seeding location.'
+      )
+    } catch {
+      // The release is seeding either way; a stale working copy is not worth
+      // reporting as a seeding failure.
+    }
+  }
+
+  async listStartEntries(): Promise<UploadStartEntries> {
+    await this.persistNow()
+    return listUploadStartEntries({
+      userDataPath: this.deps.userDataPath,
+      sourceDirectory: this.deps.getConfig().directories.source
+    })
+  }
+
+  async startNew(path: string): Promise<void> {
+    await assertToolHealth(this.deps.tools)
+    await this.persistNow()
+    this.cancelAll()
+    const generation = this.tasks.generation
+    this.apply(setCurrentStep(selectSourcePath(newState(), path), FILE_CHECKS_STEP))
+    await this.copyFresh(path, generation)
+  }
+
+  async resume(workspacePath: string): Promise<void> {
+    if (!uploadWorkspaceBelongsToUserData(this.deps.userDataPath, workspacePath)) {
+      throw new Error('Upload workspace is outside Avaroha app data.')
+    }
+    await assertToolHealth(this.deps.tools)
+    await this.persistNow()
+    this.cancelAll()
+    const generation = this.tasks.generation
+    const workspaceRootPath = uploadWorkspaceRootForPath(workspacePath)
+    const sourcePath = await readUploadWorkspaceSource(workspaceRootPath)
+    try {
+      await access(workspacePath)
+    } catch {
+      this.notify('warning', 'The saved working copy was incomplete. Creating a fresh one from the source folder.')
+      this.apply(setCurrentStep(selectSourcePath(newState(), sourcePath), FILE_CHECKS_STEP))
+      await this.copyFresh(sourcePath, generation)
+      return
+    }
+    try {
+      const snap = await readUploadFlow(workspaceRootPath)
+      this.apply(
+        restoreState(
+          workspacePath,
+          snap,
+          this.deps.getConfig().workflow.keepExistingTagsByDefault
+        )
+      )
+    } catch {
+      this.notify('warning', 'Could not restore all saved upload progress. Continuing from File Checks.')
+      this.apply(setWorkspacePath(selectSourcePath(newState(), sourcePath), workspacePath))
+    }
+    const stillOnWorkspace = (): boolean => this.stillOnWorkspace(generation, workspacePath)
+    await this.ensureFilesInitialized(true, stillOnWorkspace)
+    if (!stillOnWorkspace()) return
+    await this.recoverInterruptedFileChanges(stillOnWorkspace)
+    if (!stillOnWorkspace()) return
+    await this.refreshSourceRestoreStatus()
+    if (!stillOnWorkspace()) return
+    await this.maybeAutoDetectSourceMedia(workspacePath, stillOnWorkspace)
+    if (!stillOnWorkspace()) return
+    this.scheduleReadyTasks()
+  }
+
+  private async copyFresh(
+    sourcePath: string,
+    generation: number
+  ): Promise<void> {
+    // The copy has no TaskSlot of its own — it is what defines a generation
+    // rather than running inside one — so it checks the generation directly.
+    let workspacePath: string
+    try {
+      workspacePath = await copyFolderToUploadWorkspace(this.deps.userDataPath, sourcePath)
+    } catch (err) {
+      // The old workspace is deliberately still here: a failed copy must not
+      // leave the user with neither the new copy nor the one they had.
+      if (!this.stillOnSource(generation, sourcePath)) return
+      this.notify('error', `Could not copy source folder: ${String(err)}`)
+      return
+    }
+
+    if (!this.stillOnSource(generation, sourcePath)) {
+      await removeUploadWorkspace(uploadWorkspaceRootForPath(workspacePath))
+      return
+    }
+    this.apply(setWorkspacePath(this.state, workspacePath))
+    try {
+      await removeOtherUploadWorkspacesForSource(
+        this.deps.userDataPath,
+        sourcePath,
+        workspacePath
+      )
+    } catch {
+      this.notify('warning', 'Could not remove the previous working copy.')
+    }
+    const stillOnWorkspace = (): boolean => this.stillOnWorkspace(generation, workspacePath)
+    try {
+      await this.maybeAutoDetectSourceMedia(workspacePath, stillOnWorkspace)
+    } catch (err) {
+      // Detection is a convenience; the user can still pick the media by hand.
+      if (stillOnWorkspace()) {
+        this.notify('warning', `Could not detect source media: ${String(err)}`)
+      }
+    }
+    if (!stillOnWorkspace()) {
+      return
+    }
+    await this.refreshSourceRestoreStatus()
+    this.scheduleReadyTasks()
+  }
+
+  // The answer comes from the folder itself — logs mean a CD rip — so the user
+  // is only ever correcting a reading, never supplying one from nothing. This
+  // is what lets file checks start on its own for the ordinary WEB release.
+  private async maybeAutoDetectSourceMedia(
+    folderPath: string,
+    stillCurrent: () => boolean = () => true
+  ): Promise<void> {
+    const detected = (await detectSourceMedia(folderPath)) ?? 'WEB'
+    if (!stillCurrent() || this.state.draft.workspacePath !== folderPath) return
+    if (this.state.draft.sourceMedia !== '') return
+    this.apply(setSourceMedia(this.state, detected))
+  }
+
+  private async ensureFilesInitialized(
+    grandfatherPastTags = false,
+    stillCurrent: () => boolean = () => true
+  ): Promise<void> {
+    if (!this.state.draft.workspacePath || this.state.files.apply.files.length > 0) return
+    const workspacePath = this.state.draft.workspacePath
+    const [files, payload] = await Promise.all([
+      discoverFLACFiles(workspacePath),
+      enumerateReleasePaths(workspacePath)
+    ])
+    if (!stillCurrent() || this.state.draft.workspacePath !== workspacePath) return
+    let next = initializeFiles(
+      this.state,
+      basename(workspacePath),
+      files.map((file) => file.relativePath),
+      payload
+    )
+    const tagsIdx = stepIndex('tags') ?? 3
+    if (grandfatherPastTags && next.currentStep > tagsIdx) {
+      next = {
+        ...next,
+        files: { ...next.files, apply: { ...next.files.apply, grandfathered: true } }
+      }
+      const plan = buildFilesRenamePlan({
+        release: next.tags.proposed ?? next.tags.current ?? {},
+        files: next.files,
+        naming: this.deps.getConfig().naming,
+        sourceMedia: next.draft.sourceMedia,
+        encoding: next.transcode.inspection?.encoding,
+        provider: next.draft.provider,
+        sampleRate: next.transcode.inspection?.sampleRate,
+        writeTags: !isKeepExistingSelection(next.metadata.selected)
+      })
+      next = {
+        ...next,
+        files: { ...next.files, apply: { ...next.files.apply, phase: 'applied', appliedHash: plan.hash } }
+      }
+    }
+    if (stillCurrent() && this.state.draft.workspacePath === workspacePath) this.apply(next)
+  }
+
+  private async recoverInterruptedFileChanges(
+    stillCurrent: () => boolean = () => true
+  ): Promise<void> {
+    const phase = this.state.files.apply.phase
+    if (phase !== 'applying' && phase !== 'restoring') return
+    const result = await this.revertFiles()
+    if (!stillCurrent()) return
+    if (!result.ok) {
+      this.notify('error', `Could not recover interrupted file changes: ${result.error}`)
+      return
+    }
+    if (phase !== 'applying' || !stillCurrent() || this.fileChecksNeedAttention()) return
+    const applied = await this.applyTagsAndNames(true)
+    if (!stillCurrent()) return
+    if (!applied.ok) this.notify('error', `Could not recover interrupted file changes: ${applied.error}`)
+  }
+
+  private async refreshSourceRestoreStatus(): Promise<void> {
+    const workspacePath = this.state.draft.workspacePath
+    if (!workspacePath) return
+    const status = await sourceRestoreStatus(uploadWorkspaceRootForPath(workspacePath))
+    if (this.state.draft.workspacePath !== workspacePath) return
+    this.apply(setSourceRestoreStatus(this.state, status))
+  }
+
+  private fileChecksNeedAttention(): boolean {
+    return !this.state.fileChecks.structure.ready ||
+      this.state.fileChecks.integrity.status === 'failed' ||
+      getTask(this.state.background, 'file-checks')?.status === 'failed'
+  }
+
+  private async runFileChecksAndWait(): Promise<void> {
+    this.fileChecks.cancel()
+    this.apply(resetBackgroundTask(setFileChecks(this.state, emptyFileChecks()), 'file-checks'))
+    await this.runFileChecksIfReady()
+  }
+
+  selectSourceMedia(media: SourceMedia): void {
+    if (media === this.state.draft.sourceMedia) return
+    // Only file checks reads the media type, so only file checks is thrown away.
+    this.fileChecks.cancel()
+    this.apply(setSourceMedia(this.state, media))
+    this.scheduleReadyTasks()
+  }
+
+  setProvider(provider: string): void {
+    if (provider === this.state.draft.provider) return
+    this.apply(setProvider(this.state, provider))
+  }
+
+  setLossyMaster(value: boolean): void {
+    this.apply(setLossyMaster(this.state, value))
+    // Lossy masters have their own default selection, so the pre-selection
+    // follows the toggle — unless the user has already picked by hand.
+    void this.deriveSpectralIdsFromDisk()
+  }
+
+  setLossyComment(value: string): void {
+    this.apply(setLossyComment(this.state, value))
+  }
+
+  setSpectralIds(ids: number[]): void {
+    this.apply(setSpectralIds(this.state, ids))
+  }
+
+  /**
+   * Re-apply the settings pre-selection for the tracks that have spectrals.
+   *
+   * A no-op once the user has chosen for themselves — `setDefaultSpectralIds`
+   * drops it — so this only ever moves an untouched selection.
+   */
+  private applyDefaultSpectralIds(trackCount: number): void {
+    if (!this.state.draft.spectralIdsAuto) return
+    const ids = spectralIdsForRelease(
+      this.deps.getConfig().spectral,
+      this.state.draft.lossyMaster,
+      trackCount
+    )
+    this.apply(setDefaultSpectralIds(this.state, ids))
+  }
+
+  private async deriveSpectralIdsFromDisk(): Promise<void> {
+    if (!this.state.draft.spectralIdsAuto) return
+    const workspacePath = this.state.draft.workspacePath
+    if (!workspacePath) return
+    const pairs = await listSpectralPairs(workspacePath)
+    if (this.state.draft.workspacePath !== workspacePath) return
+    if (pairs.length === 0) return
+    this.applyDefaultSpectralIds(pairs.length)
+  }
+
+  async resolveMetadataUrl(url: string): Promise<MetadataUrlResolution> {
+    const { resolveMetadataUrl } = await import('@main/core/tools/metadata/search')
+    return resolveMetadataUrl(this.deps.getConfig(), url)
+  }
+
+  selectMetadataMatch(selection: MetadataSelection | null): void {
+    this.tags.cancel()
+    if (!selection) {
+      this.apply(clearTagsRelease(clearMetadataSelection(this.state)))
+      return
+    }
+    let next = setMetadataSelection(clearTagsRelease(this.state), selection)
+    if (isKeepExistingSelection(selection)) next = setKeepExistingFileChoices(next)
+    this.apply(next)
+    void this.startTagsReleaseIfNeeded()
+  }
+
+  updateTagsProposed(release: Release): void {
+    this.fileChangesService.updateTagsProposed(release)
+  }
+
+  setFilenameOverride(id: string, value?: string): void {
+    this.fileChangesService.setFilenameOverride(id, value)
+  }
+
+  setPayloadNameOverride(id: string, value?: string): void {
+    this.fileChangesService.setPayloadNameOverride(id, value)
+  }
+
+  setFolderNameOverride(value?: string): void {
+    this.fileChangesService.setFolderNameOverride(value)
+  }
+
+  setRenameReleaseFolder(value: boolean): void {
+    this.fileChangesService.setRenameReleaseFolder(value)
+  }
+
+  setRenameTrackFiles(value: boolean): void {
+    this.fileChangesService.setRenameTrackFiles(value)
+  }
+
+  setStripEmbeddedCoverArt(value: boolean): void {
+    this.fileChangesService.setStripEmbeddedCoverArt(value)
+  }
+
+  async applyTagsAndNames(confirmedWrites = false): Promise<{ ok: true } | { ok: false; error: string; needsConfirmation?: boolean }> {
+    return this.fileChangesService.applyTagsAndNames(confirmedWrites)
+  }
+
+  async revertFiles(): Promise<{ ok: true } | { ok: false; error: string }> {
+    return this.fileChangesService.revertFiles()
+  }
+
+  setTagsCursor(cursor: number): void {
+    this.apply(setTagsCursor(this.state, cursor))
+  }
+
+  async regenerateSpectrals(): Promise<void> {
+    this.apply(resetBackgroundTask(this.state, 'spectrals'))
+    this.startSpectralsIfReady()
+  }
+
+  async refreshFileChecks(): Promise<void> {
+    this.fileChecks.cancel()
+    this.apply(resetBackgroundTask(clearFileChecks(this.state), 'file-checks'))
+    this.startFileChecksIfReady()
+  }
+
+  async resolveStructureItems(
+    ids: string[],
+    action: 'keep' | 'quarantine' | 'restore'
+  ): Promise<{ ok: true } | { ok: false; error: string }> {
+    const workspacePath = this.state.draft.workspacePath
+    if (!workspacePath) return { ok: false, error: 'Workspace is not ready.' }
+    try {
+      const selected = new Set(ids)
+      let structure = this.state.fileChecks.structure
+      if (action === 'keep') {
+        const keepable = structure.issues.filter(
+          (item) => selected.has(item.id) && item.canKeep
+        )
+        if (keepable.length !== selected.size) throw new Error('One or more items cannot be kept.')
+        structure = {
+          ...structure,
+          approvedPaths: [...new Set([
+            ...structure.approvedPaths,
+            ...keepable.map((item) => item.relativePath)
+          ])],
+          issues: structure.issues.map((item) =>
+            selected.has(item.id) ? { ...item, decision: 'kept' as const } : item
+          )
+        }
+      } else if (action === 'quarantine') {
+        const items = structure.issues.filter((item) => selected.has(item.id))
+        if (items.length !== selected.size) throw new Error('One or more items are no longer present.')
+        const moved = []
+        try {
+          for (const item of items) moved.push(await quarantineReleaseEntry(workspacePath, item))
+        } catch (error) {
+          for (const item of moved.reverse()) {
+            await restoreQuarantinedReleaseEntry(workspacePath, item).catch(() => undefined)
+          }
+          throw error
+        }
+        structure = {
+          ...structure,
+          approvedPaths: structure.approvedPaths.filter(
+            (path) => !items.some((item) => item.relativePath === path)
+          ),
+          quarantined: [...structure.quarantined, ...moved]
+        }
+      } else {
+        const items = structure.quarantined.filter((item) => selected.has(item.id))
+        if (items.length !== selected.size) throw new Error('One or more removed items are no longer available.')
+        const restored = []
+        try {
+          for (const item of items) {
+            await restoreQuarantinedReleaseEntry(workspacePath, item)
+            restored.push(item)
+          }
+        } catch (error) {
+          for (const item of restored.reverse()) {
+            const issue = {
+              id: item.id,
+              relativePath: item.relativePath,
+              entryKind: item.entryKind,
+              rule: 'suspicious-extension' as const,
+              decision: 'pending' as const,
+              canKeep: true
+            }
+            await quarantineReleaseEntry(workspacePath, issue).catch(() => undefined)
+          }
+          throw error
+        }
+        structure = {
+          ...structure,
+          quarantined: structure.quarantined.filter((item) => !selected.has(item.id))
+        }
+      }
+      this.apply({ ...this.state, fileChecks: { ...this.state.fileChecks, structure } })
+      await this.refreshFileChecks()
+      return { ok: true }
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error)
+      this.notify('error', message)
+      return { ok: false, error: message }
+    }
+  }
+
+  async repairFlacIntegrity(): Promise<void> {
+    if (!this.integrityRepairAllowed()) {
+      this.notify('error', 'FLACs cannot be repaired after upload or seeding has started.')
+      return
+    }
+    this.fileChecks.cancel()
+    this.apply(resetBackgroundTask(clearFileChecks(this.state), 'file-checks'))
+    this.startFileChecksIfReady(true)
+  }
+
+  async refreshMetadata(): Promise<void> {
+    this.apply(resetBackgroundTask(this.state, 'metadata'))
+    this.startMetadataIfReady()
+  }
+
+  async refreshTags(): Promise<void> {
+    if (!this.state.draft.workspacePath) return
+    const workspacePath = this.state.draft.workspacePath
+    const urls = this.state.tags.proposed?.urls ?? this.state.tags.current?.urls
+    // A failed metadata request leaves the proposed release empty. Reloading
+    // tags must retry that request too, rather than only rereading the files.
+    this.tags.cancel()
+    this.apply(clearTagsRelease(this.state))
+    this.apply(setTagsCurrentLoading(this.state))
+    if (!(await this.loadCurrentTags(workspacePath, urls))) return
+    if (this.state.tags.currentStatus !== 'ready') return
+    if (!this.state.metadata.selected) return
+    void this.startTagsReleaseIfNeeded()
+  }
+
+  setTranscodeSelection(optionIds: string[]): void {
+    this.apply(setTranscodeSelection(this.state, optionIds))
+  }
+
+  setTranscodeEssentialOnly(essentialOnly: boolean): void {
+    this.apply(setTranscodeEssentialOnly(this.state, essentialOnly))
+  }
+
+  async refreshTranscode(): Promise<void> {
+    this.transcode.cancel()
+    this.apply(resetBackgroundTask(setTranscodePhase(this.state, 'idle'), 'transcode'))
+    this.startTranscodeInspectIfReady()
+  }
+
+  async runTranscode(opts?: { quiet?: boolean }): Promise<void> {
+    const quiet = opts?.quiet === true
+    if (!this.flacIntegrityPassed()) {
+      if (!quiet) this.notify('warning', 'Wait for FLAC integrity checks before transcoding.')
+      return
+    }
+    if (!this.state.draft.workspacePath) return
+    if (this.state.transcode.phase === 'running' || this.state.transcode.phase === 'inspecting') return
+
+    const inspection = this.state.transcode.inspection
+    if (!inspection) {
+      if (!quiet) this.notify('warning', 'Transcode inspection is not ready yet.')
+      return
+    }
+    if (inspection.blockers.some((b) => b.kind === 'lossy' || b.kind === 'empty')) {
+      if (!quiet) {
+        this.notify('error', inspection.blockers[0]?.message ?? 'Cannot transcode this release.')
+      }
+      return
+    }
+
+    const selectedIds = this.state.transcode.selectedOptionIds ?? []
+    const selected = inspection.options.filter((o) => selectedIds.includes(o.id))
+    if (selected.length === 0) {
+      if (!quiet) this.notify('info', 'No formats selected.')
+      return
+    }
+    if (quiet && this.selectedTranscodesAlreadyPrepared()) return
+
+    const workspacePath = this.state.draft.workspacePath
+    const essentialOnly = this.state.transcode.essentialOnly ?? true
+
+    const jobs: TranscodeJobResult[] = selected.map((option) => ({
+      optionId: option.id,
+      status: 'queued'
+    }))
+    this.apply(
+      markBackgroundTaskRunning(
+        setTranscodeJobs(setTranscodePhase(this.state, 'running'), jobs)
+      , 'transcode')
+    )
+
+    await this.transcode.run(
+      async (task) => {
+        let completedJobs = 0
+        for (const option of selected) {
+          if (!task.fresh()) return
+          task.signal.throwIfAborted()
+
+          this.apply(
+            updateTranscodeJob(this.state, { optionId: option.id, status: 'running' })
+          )
+
+          try {
+            const onProgress = (progress: {
+              completed: number
+              total: number
+              currentLabel: string
+            }): void => {
+              if (!task.fresh()) return
+              const overallCurrent = completedJobs * 1000 + progress.completed
+              const overallTotal = selected.length * Math.max(progress.total, 1)
+              this.apply(
+                markBackgroundTaskProgress(
+                  this.state,
+                  'transcode',
+                  overallCurrent,
+                  overallTotal,
+                  `${option.name}: ${progress.currentLabel || 'working'}`
+                )
+              )
+            }
+
+            let outputPath: string
+
+            if (option.action === 'transcode') {
+              if (!option.bitrate) throw new Error(`missing bitrate for ${option.id}`)
+              const result = await transcodeFolder(workspacePath, option.bitrate, {
+                essentialOnly,
+                signal: task.signal,
+                tools: this.deps.tools,
+                onProgress,
+                outputFolderName: option.outputFolderName
+              })
+              outputPath = result.outputPath
+            } else {
+              if (!option.targetBitDepth || !option.targetSampleRate) {
+                throw new Error(`missing downconvert targets for ${option.id}`)
+              }
+              const result = await convertFolder(workspacePath, {
+                bitDepth: option.targetBitDepth,
+                sampleRate: option.targetSampleRate,
+                essentialOnly,
+                signal: task.signal,
+                tools: this.deps.tools,
+                onProgress,
+                outputFolderName: option.outputFolderName
+              })
+              outputPath = result.outputPath
+            }
+
+            completedJobs++
+            this.apply(
+              updateTranscodeJob(this.state, {
+                optionId: option.id,
+                status: 'succeeded',
+                outputPath
+              })
+            )
+          } catch (err) {
+            if (isAbortError(err)) return
+            completedJobs++
+            // Mark this format failed before rethrowing, so the job list shows
+            // which one broke rather than just the overall failure.
+            this.apply(
+              updateTranscodeJob(this.state, {
+                optionId: option.id,
+                status: 'failed',
+                error: String(err)
+              })
+            )
+            throw err
+          }
+        }
+
+        if (!task.fresh()) return
+        const detail =
+          selected.length === 1
+            ? `Prepared ${selected[0]!.name}.`
+            : `Prepared ${selected.length} formats.`
+        this.apply(
+          markBackgroundTaskCompleted(setTranscodePhase(this.state, 'done'), 'transcode', detail)
+        )
+        const uploadIdx = stepIndex('upload')
+        if (uploadIdx !== null && this.state.currentStep === uploadIdx) {
+          void this.ensureUploadReport()
+        }
+      },
+      {
+        guard: this.stillOn(workspacePath),
+        onError: (err) => {
+          this.apply(
+            markBackgroundTaskFailed(
+              setTranscodePhase(this.state, 'failed', String(err)),
+              'transcode',
+              String(err)
+            )
+          )
+          this.notify('error', `Transcode failed: ${String(err)}`)
+        }
+      }
+    )
+  }
+
+  private selectedTranscodesAlreadyPrepared(): boolean {
+    const selectedIds = this.state.transcode.selectedOptionIds ?? []
+    if (selectedIds.length === 0) return true
+    const jobs = this.state.transcode.jobs ?? []
+    return selectedIds.every((id) => {
+      const job = jobs.find((j) => j.optionId === id)
+      return job?.status === 'succeeded'
+    })
+  }
+
+  async listSpectrals(): Promise<Array<{ full: string; zoom: string; index: number; filename: string }>> {
+    const workspacePath = this.state.draft.workspacePath
+    if (!workspacePath) return []
+    const pairs = await listSpectralPairs(workspacePath)
+    // A resumed session comes back with spectrals already on disk and no
+    // selection behind them, so seed one the first time the view asks.
+    if (
+      pairs.length > 0 &&
+      this.state.draft.spectralIds.length === 0 &&
+      this.state.draft.workspacePath === workspacePath
+    ) {
+      this.applyDefaultSpectralIds(pairs.length)
+    }
+    return pairs
+  }
+
+  async cacheSize(): Promise<number> {
+    return workspaceSize(this.deps.userDataPath)
+  }
+
+  async clearCache(): Promise<void> {
+    this.cancelAll()
+    await clearWorkspace(this.deps.userDataPath)
+    this.apply(newState())
+    this.notify('success', 'Workspace cleared.')
+  }
+
+  private scheduleReadyTasks(): void {
+    this.startFileChecksIfReady()
+    this.startSpectralsIfReady()
+    this.startMetadataIfReady()
+    this.startTranscodeInspectIfReady()
+    void this.startTagsCurrentIfReady()
+    void this.startTagsReleaseIfNeeded()
+  }
+
+  /**
+   * The folder name can carry `{format}`, `{bitDepth}`, `{sampleRate}` and
+   * `{bitDepthRate}`, all sourced from the transcode inspection. That inspection
+   * is queued the moment there is a folder and normally finishes long before the
+   * user reaches the rename, but a fast click-through (or a re-inspection after
+   * files were invalidated) can race it. Await it so those tokens are never left
+   * blank in the folder name.
+   */
+  /**
+   * The folder name for a transcoded output, rendered from the same template and
+   * release as the source folder but with the target's format and quality — so a
+   * 16-bit downconvert reads `16Bit-48-kHz` and an MP3 reads `[MP3] {…, 320, …}`
+   * instead of inheriting the 24-bit source's brackets.
+   */
+  private transcodeTargetFolderName(option: TranscodeOption): string {
+    const base = {
+      release: this.state.tags.proposed ?? this.state.tags.current ?? {},
+      naming: this.deps.getConfig().naming,
+      sourceMedia: this.state.draft.sourceMedia,
+      provider: this.state.draft.provider
+    }
+    if (option.action === 'transcode' && option.bitrate) {
+      return renderReleaseFolderName({ ...base, mp3Bitrate: option.bitrate })
+    }
+    if (option.action === 'downconvert' && option.targetBitDepth) {
+      return renderReleaseFolderName({
+        ...base,
+        bitDepth: option.targetBitDepth,
+        sampleRate: option.targetSampleRate ?? undefined
+      })
+    }
+    return option.outputFolderName
+  }
+
+  private nameInspectionTargets(inspection: TranscodeInspection): TranscodeInspection {
+    return {
+      ...inspection,
+      options: inspection.options.map((option) => ({
+        ...option,
+        outputFolderName: this.transcodeTargetFolderName(option)
+      }))
+    }
+  }
+
+  private async ensureTranscodeInspection(): Promise<void> {
+    if (this.state.transcode.inspection) return
+    if (!this.state.draft.workspacePath) return
+    this.startTranscodeInspectIfReady()
+    await this.transcode.settle()
+  }
+
+  private startTranscodeInspectIfReady(): void {
+    if (!this.state.draft.workspacePath) return
+    const t = getTask(this.state.background, 'transcode')
+    if (!t || t.status !== 'queued') return
+
+    const workspacePath = this.state.draft.workspacePath
+    this.apply(
+      markBackgroundTaskRunning(setTranscodePhase(this.state, 'inspecting'), 'transcode')
+    )
+
+    void this.transcode.run(
+      async (task) => {
+        const inspection = this.nameInspectionTargets(await inspectTranscode(workspacePath))
+        if (!task.fresh()) return
+        const detail =
+          inspection.blockers.length > 0
+            ? inspection.blockers[0]!.message
+            : inspection.options.length === 0
+              ? 'No transcode options available.'
+              : `Found ${inspection.options.length} format option${inspection.options.length === 1 ? '' : 's'}.`
+        const statusFailed = inspection.blockers.some(
+          (b) => b.kind === 'lossy' || b.kind === 'empty'
+        )
+        this.apply(
+          statusFailed
+            ? markBackgroundTaskFailed(
+                setTranscodeInspection(this.state, inspection),
+                'transcode',
+                detail
+              )
+            : markBackgroundTaskCompleted(
+                setTranscodeInspection(this.state, inspection),
+                'transcode',
+                detail
+              )
+        )
+      },
+      {
+        guard: this.stillOn(workspacePath),
+        onError: (err) => {
+          this.apply(
+            markBackgroundTaskFailed(
+              setTranscodePhase(this.state, 'failed', String(err)),
+              'transcode',
+              String(err)
+            )
+          )
+        }
+      }
+    )
+  }
+
+  private startSpectralsIfReady(): void {
+    if (!this.state.draft.workspacePath) return
+    const t = getTask(this.state.background, 'spectrals')
+    if (!t || t.status !== 'queued') return
+
+    const workspacePath = this.state.draft.workspacePath
+    this.apply(markBackgroundTaskRunning(this.state, 'spectrals'))
+
+    void this.spectrals.run(
+      async (task) => {
+        const summary = await generateSpectrals(workspacePath, {
+          signal: task.signal,
+          tools: this.deps.tools,
+          onProgress: (progress) => {
+            if (!task.fresh()) return
+            this.apply(
+              markBackgroundTaskProgress(
+                this.state,
+                'spectrals',
+                progress.completedTracks,
+                progress.totalTracks,
+                progress.currentTrack
+              )
+            )
+          }
+        })
+        if (!task.fresh()) return
+        const spectralDetail =
+          summary.trackCount === 1
+            ? 'Generated spectrals for 1 track.'
+            : summary.trackCount === 0
+              ? 'No FLAC files found.'
+              : `Generated spectrals for ${summary.trackCount} tracks.`
+
+        this.apply(markBackgroundTaskCompleted(this.state, 'spectrals', spectralDetail))
+        this.applyDefaultSpectralIds(summary.trackCount)
+      },
+      {
+        guard: this.stillOn(workspacePath),
+        onError: (err) => {
+          this.apply(markBackgroundTaskFailed(this.state, 'spectrals', String(err)))
+        }
+      }
+    )
+  }
+
+  private startFileChecksIfReady(repairRequested = false): void {
+    void this.runFileChecksIfReady(repairRequested)
+  }
+
+  private async runFileChecksIfReady(repairRequested = false): Promise<void> {
+    if (!this.state.draft.workspacePath || !this.state.draft.sourceMedia) return
+    const t = getTask(this.state.background, 'file-checks')
+    if (!t || t.status !== 'queued') return
+
+    const workspacePath = this.state.draft.workspacePath
+    const sourceMedia = this.state.draft.sourceMedia
+    this.apply(markBackgroundTaskRunning(setFileChecksRunning(this.state), 'file-checks'))
+
+    await this.fileChecks.run(
+      async (task) => {
+        const canRepair = this.integrityRepairAllowed()
+        const result = await runFileChecks({
+          workspacePath,
+          sourceMedia,
+          trackers: createEnabledTrackers(this.deps.getConfig()),
+          signal: task.signal,
+          tools: this.deps.tools,
+          repairRequested,
+          autoRepair: this.deps.getConfig().workflow.autoRepairFlacIntegrity,
+          repairAllowed: canRepair,
+          approvedStructurePaths: this.state.fileChecks.structure.approvedPaths,
+          quarantinedStructureEntries: this.state.fileChecks.structure.quarantined,
+          onRepairStarting: () => this.stopSpectralsForRepair(task),
+          onProgress: (current, total, label) => {
+            if (!task.fresh()) return
+            this.apply(
+              markBackgroundTaskProgress(
+                this.state,
+                'file-checks',
+                current,
+                total,
+                label
+              ),
+              { persist: false }
+            )
+          },
+          onIntegrityPassed: (integrity) => {
+            if (!task.fresh()) return
+            this.apply(setFileChecks(this.state, {
+              status: 'running',
+              structure: this.state.fileChecks.structure,
+              integrity,
+              mqa: { checkedCount: 0, mqaPaths: [], errors: [] },
+              upconvert: { checkedCount: 0, results: [], errors: [] },
+              logs: { logFiles: [], checks: [] }
+            }))
+            this.scheduleReadyTasks()
+          }
+        })
+        if (!task.fresh()) return
+
+        const payload = await enumerateReleasePaths(workspacePath)
+        if (!task.fresh()) return
+        const next = setFileChecks(reconcilePayloadPaths(this.state, payload), result.snapshot)
+        this.apply(
+          result.taskFailed
+            ? markBackgroundTaskFailed(next, 'file-checks', result.detail)
+            : markBackgroundTaskCompleted(next, 'file-checks', result.detail)
+        )
+        this.scheduleReadyTasks()
+      },
+      {
+        guard: this.stillOn(workspacePath),
+        onError: (err) => {
+          const integrity = this.state.fileChecks.integrity.status === 'idle'
+            ? {
+                ...this.state.fileChecks.integrity,
+                status: 'failed' as const,
+                error: String(err)
+              }
+            : this.state.fileChecks.integrity
+          const next = setFileChecks(this.state, {
+            ...this.state.fileChecks,
+            status: 'failed',
+            integrity,
+            error: String(err)
+          })
+          this.apply(markBackgroundTaskFailed(next, 'file-checks', String(err)))
+        }
+      }
+    )
+  }
+
+  private integrityRepairAllowed(): boolean {
+    return flacIntegrityRepairAllowed(this.state)
+  }
+
+  private async stopSpectralsForRepair(task: TaskHandle): Promise<void> {
+    if (!task.fresh()) return
+    await this.spectrals.cancelAndWait()
+    if (!task.fresh()) return
+    this.apply(resetBackgroundTask(this.state, 'spectrals'))
+  }
+
+  private flacIntegrityPassed(): boolean {
+    return this.state.fileChecks.integrity.status === 'passed'
+  }
+
+  private startMetadataIfReady(): void {
+    if (!this.state.draft.workspacePath) return
+    const t = getTask(this.state.background, 'metadata')
+    if (!t || t.status !== 'queued') return
+
+    const workspacePath = this.state.draft.workspacePath
+    this.apply(markBackgroundTaskRunning(this.state, 'metadata'))
+
+    void this.metadata.run((task) => this.runMetadata(task, workspacePath), {
+      onError: (err) => {
+        this.apply(markBackgroundTaskFailed(this.state, 'metadata', String(err)))
+      }
+    })
+  }
+
+  private async runMetadata(task: TaskHandle, workspacePath: string): Promise<void> {
+    const { extractSearchBaseline } = await import('@main/core/tools/metadata/baseline')
+    const { runMetaSearch, providerPlaceholders } = await import('@main/core/tools/metadata/search')
+    const baseline = await extractSearchBaseline(workspacePath)
+    if (!task.fresh()) return
+    const placeholders = providerPlaceholders(this.deps.getConfig())
+    this.apply(setMetadataProviders(setMetadataBaseline(this.state, baseline), placeholders))
+    const providers = await runMetaSearch(
+      this.deps.getConfig(),
+      baseline,
+      (progress) => {
+        if (!task.fresh()) return
+        this.apply(setMetadataProviders(this.state, progress))
+      },
+      task.signal
+    )
+    if (!task.fresh()) return
+    this.apply(
+      markBackgroundTaskCompleted(
+        setMetadataProviders(this.state, providers),
+        'metadata',
+        summarizeMetadataSearch(providers)
+      )
+    )
+  }
+
+  private async startTagsCurrentIfReady(): Promise<void> {
+    if (!this.state.draft.workspacePath) return
+    const status = this.state.tags.currentStatus
+    if (status === 'loading') return
+    if (
+      status === 'ready' &&
+      this.state.files.original.embeddedCoverArtCount !== undefined
+    ) return
+    const workspacePath = this.state.draft.workspacePath
+    this.apply(setTagsCurrentLoading(this.state))
+    await this.loadCurrentTags(workspacePath)
+  }
+
+  /** Reads the tags already on disk. Resolves true if the run stayed current. */
+  private async loadCurrentTags(
+    workspacePath: string,
+    preservedUrls?: string[]
+  ): Promise<boolean> {
+    let loaded = false
+    await this.tagsCurrent.run(
+      async (task) => {
+        const { release, embeddedCoverArtCount } =
+          await extractAlbumReleaseWithEmbeddedCoverArt(workspacePath)
+        if (!task.fresh()) return
+        if ((!release.urls || release.urls.length === 0) && (preservedUrls?.length ?? 0) > 0) {
+          release.urls = [...(preservedUrls ?? [])]
+        }
+        const [files, payload] = await Promise.all([
+          discoverFLACFiles(workspacePath),
+          enumerateReleasePaths(workspacePath)
+        ])
+        if (!task.fresh()) return
+        this.apply(setEmbeddedCoverArtCount(
+          initializeFiles(
+            setTagsCurrent(this.state, release),
+            basename(workspacePath),
+            files.map((file) => file.relativePath),
+            payload
+          ),
+          embeddedCoverArtCount
+        ))
+        if (
+          this.state.metadata.selected?.provider === METADATA_PROVIDER_MANUAL ||
+          isKeepExistingSelection(this.state.metadata.selected)
+        ) {
+          this.apply(setTagsReleaseManual(this.state))
+        }
+        loaded = true
+      },
+      {
+        guard: this.stillOn(workspacePath),
+        onError: (err) => {
+          this.apply(setTagsCurrentFailed(this.state, String(err)))
+        }
+      }
+    )
+    return loaded
+  }
+
+  private async startTagsReleaseIfNeeded(): Promise<void> {
+    if (!this.state.draft.workspacePath) return
+    const selection = this.state.metadata.selected
+    if (!selection) return
+    const status = this.state.tags.releaseStatus
+    if (status === 'ready' || status === 'loading') return
+
+    if (
+      selection.provider === METADATA_PROVIDER_MANUAL ||
+      isKeepExistingSelection(selection)
+    ) {
+      if (this.state.tags.currentStatus === 'ready') {
+        this.apply(setTagsReleaseManual(this.state))
+      } else {
+        this.apply(setTagsReleaseLoading(this.state))
+      }
+      return
+    }
+
+    const workspacePath = this.state.draft.workspacePath
+    this.apply(setTagsReleaseLoading(this.state))
+
+    await this.tags.run(
+      async (task) => {
+        const { fetchNormalizedRelease } = await import('@main/core/tools/metadata/release')
+        const release = await fetchNormalizedRelease(
+          this.deps.getConfig(),
+          selection.provider ?? '',
+          selection.releaseId ?? '',
+          selection.url ?? '',
+          task.signal
+        )
+        if (!task.fresh()) return
+        this.apply(setTagsRelease(this.state, release))
+      },
+      {
+        guard: this.stillOn(workspacePath),
+        onError: (err) => {
+          this.apply(setTagsReleaseFailed(this.state, String(err)))
+        }
+      }
+    )
+  }
+}
+
+function summarizeMetadataSearch(
+  providers: Array<{ status?: string; results?: unknown[] }>
+): string {
+  let matchedProviders = 0
+  let candidates = 0
+  for (const provider of providers) {
+    if (provider.status !== 'matched') continue
+    matchedProviders++
+    candidates += provider.results?.length ?? 0
+  }
+  if (candidates === 0) return 'No metadata matches found.'
+  if (candidates === 1) return 'Found 1 metadata match.'
+  if (matchedProviders <= 1) return `Found ${candidates} metadata matches.`
+  return `Found ${candidates} metadata matches across ${matchedProviders} providers.`
+}

@@ -1,0 +1,67 @@
+{
+  "name": "avaroha",
+  "version": "1.0.0",
+  "description": "Prepare music uploads",
+  "main": "./out/main/index.js",
+  "author": {
+    "name": "viseriondragon",
+    "email": "viseriondragon@users.noreply.github.com"
+  },
+  "license": "UNLICENSED",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/viseriondragon/avaroha.git"
+  },
+  "homepage": "https://github.com/viseriondragon/avaroha#readme",
+  "bugs": {
+    "url": "https://github.com/viseriondragon/avaroha/issues"
+  },
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "dev": "electron-vite dev",
+    "build": "electron-vite build",
+    "preview": "electron-vite preview",
+    "audit": "bun audit --audit-level=high",
+    "typecheck": "tsc --noEmit -p tsconfig.node.json && tsc --noEmit -p tsconfig.web.json",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "install-electron": "node scripts/install-electron.cjs",
+    "postinstall": "node scripts/install-electron.cjs",
+    "fixture:tagging": "bun run scripts/generate-tagging-fixture.ts",
+    "release": "bun run scripts/release.ts",
+    "dist": "bun run build && electron-builder",
+    "dist:mac": "bun run build && electron-builder --mac",
+    "dist:linux": "bun run build && electron-builder --linux",
+    "dist:win": "bun run build && electron-builder --win"
+  },
+  "dependencies": {
+    "bencode": "^4.0.1",
+    "create-torrent": "^6.1.3",
+    "node-html-parser": "^9.0.1",
+    "node-id3": "^0.2.9",
+    "sanitize-html": "^2.17.7",
+    "smol-toml": "^1.8.0",
+    "solid-js": "^1.9.15",
+    "ssh2": "^1.17.0",
+    "zod": "^3.25.76"
+  },
+  "devDependencies": {
+    "@fontsource-variable/inter": "^5.3.0",
+    "@fontsource-variable/jetbrains-mono": "^5.3.0",
+    "@types/node": "^24.13.3",
+    "@types/sanitize-html": "^2.16.1",
+    "@types/ssh2": "^1.15.5",
+    "electron": "^43.4.1",
+    "electron-builder": "^26.15.7",
+    "electron-vite": "^3.1.0",
+    "typescript": "^5.9.3",
+    "vite": "^6.4.3",
+    "vite-plugin-solid": "^2.11.14",
+    "vitest": "^3.2.7"
+  },
+  "overrides": {
+    "nanoid": "3.3.18"
+  }
+}

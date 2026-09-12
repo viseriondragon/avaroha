@@ -1,0 +1,48 @@
+appId: com.avaroha.app
+productName: Avaroha
+directories:
+  buildResources: resources
+  output: dist
+afterPack: scripts/adhocSign.cjs
+publish:
+  provider: github
+  owner: viseriondragon
+  repo: avaroha
+  # Keep the release open while each OS job attaches its files. The workflow
+  # publishes it only after every job succeeds.
+  releaseType: draft
+files:
+  - out/**/*
+  - package.json
+extraResources:
+  - from: node_modules/@fontsource-variable/inter/LICENSE
+    to: licenses/Inter-OFL.txt
+  - from: node_modules/@fontsource-variable/jetbrains-mono/LICENSE
+    to: licenses/JetBrains-Mono-OFL.txt
+mac:
+  icon: icon.icns
+  category: public.app-category.music
+  # Skip Developer ID signing until signing and notarization are set up.
+  # The afterPack hook applies a complete ad-hoc signature in the meantime.
+  identity: null
+  target:
+    - target: dmg
+      arch:
+        - arm64
+        - x64
+  hardenedRuntime: false
+  entitlements: resources/entitlements.mac.plist
+  entitlementsInherit: resources/entitlements.mac.plist
+linux:
+  icon: icon.png
+  target:
+    - AppImage
+    - deb
+  category: Audio
+win:
+  icon: icon.ico
+  target:
+    - nsis
+nsis:
+  oneClick: false
+  allowToChangeInstallationDirectory: true

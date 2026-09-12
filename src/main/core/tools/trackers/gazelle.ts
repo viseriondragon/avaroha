@@ -1,0 +1,986 @@
+import bencode from 'bencode'
+import packageJSON from '../../../../../package.json'
+import { infoHash, type TorrentMeta } from '../torrent/createTorrent'
+import {
+  diagnosticError,
+  jsonEnvelopeFields,
+  logDiagnostic,
+  responseKind
+} from '@main/core/diagnosticLog'
+import {
+  isHTTPSURL,
+  isTrackerHost,
+  normalizeTrackerHost,
+  trackerHTTPSURL
+} from '@shared/config/network'
+import {
+  extractHtmlErrorMessage,
+  extractSiteUploadError,
+  parseMostRecentTorrentAndGroupIdFromGroupPage,
+  parseTorrentIdFromFilledRequestPage,
+  parseUploadFormPrefill
+} from './html'
+import type {
+  BrowseParams,
+  GazelleClientOptions,
+  GazelleEnvelope,
+  GazelleIndexResponse,
+  LogcheckerInput,
+  LogcheckerResult,
+  TrackerRateLimits,
+  TrackerUploadData,
+  TrackerUploadFiles,
+  TrackerUploadResult
+} from './types'
+import { asRecord } from './json'
+
+const MAX_ATTEMPTS = 5
+const RETRY_WAIT_MS = 1000
+
+export const GAZELLE_USER_AGENT = `avaroha/${packageJSON.version}`
+
+export class TrackerLoginError extends Error {
+  constructor(message: string) {
+    super(message)
+    this.name = 'TrackerLoginError'
+  }
+}
+
+export class TrackerRequestError extends Error {
+  constructor(message: string, options?: ErrorOptions) {
+    super(message, options)
+    this.name = 'TrackerRequestError'
+  }
+}
+
+export class TrackerUploadUncertainError extends TrackerRequestError {
+  constructor(hash: string, cause: unknown) {
+    super(
+      `Upload result is unknown. The tracker may have accepted it. Check the tracker before retrying. Info hash: ${hash}`,
+      { cause }
+    )
+    this.name = 'TrackerUploadUncertainError'
+  }
+}
+
+class RetryableError extends Error {
+  constructor(message: string, options?: ErrorOptions) {
+    super(message, options)
+    this.name = 'RetryableError'
+  }
+}
+
+interface HttpResult {
+  text: string
+  url: string
+  status: number
+  headers: Headers
+}
+
+export function parseTorrentGroupIdFromUrl(url: string): number | null {
+  try {
+    const parsed = new URL(url)
+    const id = parsed.searchParams.get('id')
+    if (!id) return null
+    const n = Number(id)
+    return Number.isFinite(n) ? n : null
+  } catch {
+    return null
+  }
+}
+
+export function usesApiKeyAuth(apiKey: string, preferApiKey: boolean): boolean {
+  return preferApiKey && apiKey !== ''
+}
+
+export function encodeSessionCookie(value: string): string {
+  const trimmed = value.trim()
+  let decoded = trimmed
+  if (/%[0-9A-Fa-f]{2}/.test(trimmed)) {
+    try {
+      decoded = decodeURIComponent(trimmed)
+    } catch {
+      decoded = trimmed
+    }
+  }
+  return encodeURIComponent(decoded)
+}
+
+export function authHeaders(options: {
+  apiKey: string
+  apiKeyPrefix?: string
+  sessionCookie: string
+  preferApiKey: boolean
+  userAgent: string
+}): Record<string, string> {
+  const headers: Record<string, string> = {
+    Connection: 'keep-alive',
+    'Cache-Control': 'max-age=0',
+    'User-Agent': options.userAgent
+  }
+  if (usesApiKeyAuth(options.apiKey, options.preferApiKey)) {
+    headers.Authorization = `${options.apiKeyPrefix ?? ''}${options.apiKey}`
+  } else if (options.sessionCookie !== '') {
+    headers.Cookie = `session=${encodeSessionCookie(options.sessionCookie)}`
+  }
+  return headers
+}
+
+export class RateLimiter {
+  private timestamps: number[] = []
+
+  constructor(
+    private readonly maxRequests: number,
+    private readonly windowMs: number
+  ) {}
+
+  async acquire(signal?: AbortSignal): Promise<void> {
+    for (;;) {
+      if (signal?.aborted) throw abortReason(signal)
+      const now = Date.now()
+      this.timestamps = this.timestamps.filter((t) => now - t < this.windowMs)
+      if (this.timestamps.length < this.maxRequests) {
+        this.timestamps.push(now)
+        return
+      }
+      const waitMs = this.windowMs - (now - this.timestamps[0]!) + 1
+      await sleep(Math.max(1, waitMs), signal)
+    }
+  }
+
+  reset(): void {
+    this.timestamps = []
+  }
+
+  get pendingCount(): number {
+    const now = Date.now()
+    return this.timestamps.filter((t) => now - t < this.windowMs).length
+  }
+}
+
+interface SiteRateLimiters {
+  session: RateLimiter
+  apiKey: RateLimiter
+}
+
+const rateLimitersBySite = new Map<string, SiteRateLimiters>()
+
+function rateLimitersForSite(siteUrl: string, rateLimits: TrackerRateLimits): SiteRateLimiters {
+  const key = siteUrl
+  const existing = rateLimitersBySite.get(key)
+  if (existing) return existing
+  const created: SiteRateLimiters = {
+    session: new RateLimiter(rateLimits.session.maxRequests, rateLimits.session.windowMs),
+    apiKey: new RateLimiter(rateLimits.apiKey.maxRequests, rateLimits.apiKey.windowMs)
+  }
+  rateLimitersBySite.set(key, created)
+  return created
+}
+
+export function resetTrackerRateLimiter(): void {
+  for (const limiters of rateLimitersBySite.values()) {
+    limiters.session.reset()
+    limiters.apiKey.reset()
+  }
+  rateLimitersBySite.clear()
+}
+
+function assertHTTPSURL(url: string, label: string): void {
+  if (url !== '' && !isHTTPSURL(url)) {
+    throw new TrackerRequestError(`Tracker ${label} must use HTTPS`)
+  }
+}
+
+export class GazelleClient {
+  readonly siteUrl: string
+  readonly announceUrl: string
+  readonly releaseTypes: Record<string, number>
+  private readonly apiKey: string
+  private readonly apiKeyPrefix: string
+  private readonly sessionCookie: string
+  private readonly timeoutMs: number
+  private readonly userAgent: string
+  private readonly trackerId: string
+  private readonly rateLimiters: SiteRateLimiters
+  private authkey: string | null = null
+  private passkey: string | null = null
+  private authenticated = false
+
+  constructor(options: GazelleClientOptions) {
+    const siteHost = normalizeTrackerHost(options.siteUrl)
+    const announceHost = normalizeTrackerHost(options.announceUrl)
+    if (options.siteUrl.trim() !== '' && !isTrackerHost(siteHost)) {
+      throw new TrackerRequestError('Tracker site host is invalid')
+    }
+    if (options.announceUrl.trim() !== '' && !isTrackerHost(announceHost)) {
+      throw new TrackerRequestError('Tracker announce host is invalid')
+    }
+    this.siteUrl = trackerHTTPSURL(siteHost)
+    this.announceUrl = trackerHTTPSURL(announceHost)
+    assertHTTPSURL(this.siteUrl, 'site URL')
+    assertHTTPSURL(this.announceUrl, 'announce URL')
+    this.apiKey = options.apiKey
+    this.apiKeyPrefix = options.apiKeyPrefix ?? ''
+    this.sessionCookie = options.sessionCookie
+    this.releaseTypes = options.releaseTypes
+    this.timeoutMs = options.timeoutMs ?? 10_000
+    this.userAgent = options.userAgent ?? GAZELLE_USER_AGENT
+    this.trackerId = options.trackerId ?? 'unknown'
+    this.rateLimiters = rateLimitersForSite(this.siteUrl, options.rateLimits)
+  }
+
+  get announce(): string {
+    if (!this.passkey) {
+      throw new TrackerRequestError('not authenticated: passkey unavailable')
+    }
+    return `${this.announceUrl}/${this.passkey}/announce`
+  }
+
+  requestUrl(id: number): string {
+    return `${this.siteUrl}/requests.php?action=view&id=${id}`
+  }
+
+  torrentUrl(torrentId: number): string {
+    return `${this.siteUrl}/torrents.php?torrentid=${torrentId}`
+  }
+
+  async authenticate(signal?: AbortSignal): Promise<GazelleIndexResponse> {
+    const acctinfo = await this.index(true, signal)
+    this.authkey = acctinfo.authkey
+    this.passkey = acctinfo.passkey
+    this.authenticated = true
+    return acctinfo
+  }
+
+  /** Check one authentication path without falling back to the other. */
+  async checkAuthentication(mode: 'api' | 'session', signal?: AbortSignal): Promise<void> {
+    if (mode === 'api' && !this.apiKey) throw new TrackerRequestError('Missing API key')
+    if (mode === 'session' && !this.sessionCookie) {
+      throw new TrackerRequestError('Missing session cookie')
+    }
+    await this.index(mode === 'api', signal, 1, 30_000)
+  }
+
+  async ensureAuthenticated(signal?: AbortSignal): Promise<void> {
+    if (!this.authenticated) {
+      await this.authenticate(signal)
+    }
+  }
+
+  async apiCall<T = unknown>(
+    action: string,
+    params: BrowseParams = {},
+    signal?: AbortSignal
+  ): Promise<T> {
+    const query: Record<string, string> = { action }
+    for (const [key, value] of Object.entries(params)) {
+      if (value === undefined || value === '') continue
+      query[key] = String(value)
+    }
+
+    const resp = await this.request('GET', `${this.siteUrl}/ajax.php`, {
+      query,
+      preferApiKey: true,
+      timeoutMs: Math.min(this.timeoutMs, 5000),
+      signal,
+      skipAuth: action === 'index'
+    })
+
+    return parseEnvelope<T>(resp.text)
+  }
+
+  private async index(
+    preferApiKey: boolean,
+    signal?: AbortSignal,
+    maxAttempts?: number,
+    timeoutMs = Math.min(this.timeoutMs, 10_000)
+  ): Promise<GazelleIndexResponse> {
+    const resp = await this.request('GET', `${this.siteUrl}/ajax.php`, {
+      query: { action: 'index' },
+      preferApiKey,
+      timeoutMs,
+      signal,
+      skipAuth: true,
+      maxAttempts
+    })
+    return parseEnvelope<GazelleIndexResponse>(resp.text)
+  }
+
+  async browse(params: BrowseParams, signal?: AbortSignal): Promise<unknown> {
+    return this.apiCall('browse', params, signal)
+  }
+
+  async torrentGroup(groupId: number, signal?: AbortSignal): Promise<unknown> {
+    return this.apiCall('torrentgroup', { id: groupId }, signal)
+  }
+
+  async torrent(torrentId: number, signal?: AbortSignal): Promise<unknown> {
+    return this.apiCall('torrent', { id: torrentId }, signal)
+  }
+
+  async searchRequests(search: string, signal?: AbortSignal): Promise<unknown> {
+    return this.apiCall('requests', { search }, signal)
+  }
+
+  async getRequest(id: number, signal?: AbortSignal): Promise<unknown> {
+    return this.apiCall('request', { id }, signal)
+  }
+
+  async checkLog(input: LogcheckerInput, signal?: AbortSignal): Promise<LogcheckerResult> {
+    const form = new FormData()
+    if (input.log) {
+      const filename = input.log.filename?.trim() || 'log.log'
+      const blob =
+        input.log.data instanceof Blob
+          ? input.log.data
+          : new Blob([input.log.data], { type: 'text/plain' })
+      form.append('log', blob, filename)
+    } else if (input.pastelog !== undefined && input.pastelog !== '') {
+      form.append('pastelog', input.pastelog)
+    } else {
+      throw new TrackerRequestError('logchecker requires pastelog or log file')
+    }
+
+    const resp = await this.request('POST', `${this.siteUrl}/ajax.php`, {
+      query: { action: 'logchecker' },
+      body: form,
+      preferApiKey: true,
+      timeoutMs: this.timeoutMs,
+      signal
+    })
+
+    const result = parseEnvelope<Record<string, unknown>>(resp.text)
+    const issues = Array.isArray(result.issues)
+      ? result.issues.map((issue) => String(issue))
+      : []
+    const score = Number(result.score)
+    if (!Number.isFinite(score)) {
+      throw new TrackerRequestError('logchecker response missing score')
+    }
+
+    return {
+      score,
+      issues,
+      ripper: typeof result.ripper === 'string' ? result.ripper : undefined,
+      ripperVersion: typeof result.ripperVersion === 'string' ? result.ripperVersion : undefined,
+      language: typeof result.language === 'string' ? result.language : undefined,
+      checksum: typeof result.checksum === 'string' ? result.checksum : undefined
+    }
+  }
+
+  async previewBbcode(source: string, signal?: AbortSignal): Promise<string> {
+    if (source === '') return ''
+
+    const body = new URLSearchParams()
+    body.set('body', source)
+    const resp = await this.request('POST', `${this.siteUrl}/ajax.php`, {
+      query: { action: 'preview' },
+      body,
+      preferApiKey: true,
+      timeoutMs: this.timeoutMs,
+      signal,
+      // The preview action accepts either the API key or session cookie as-is.
+      // It does not need the authkey and passkey returned by the index action.
+      skipAuth: true
+    })
+
+    return parsePreviewResponse(resp.text)
+  }
+
+  async torrentGroupIdFromTorrentId(torrentId: number, signal?: AbortSignal): Promise<number | null> {
+    const resp = await this.request('GET', `${this.siteUrl}/torrents.php`, {
+      query: { torrentid: String(torrentId) },
+      preferApiKey: false,
+      timeoutMs: Math.min(this.timeoutMs, 5000),
+      signal
+    })
+    return parseTorrentGroupIdFromUrl(resp.url)
+  }
+
+  async upload(
+    data: TrackerUploadData,
+    files: TrackerUploadFiles,
+    signal?: AbortSignal
+  ): Promise<TrackerUploadResult> {
+    if (this.apiKey) {
+      return this.apiKeyUpload(data, files, signal)
+    }
+    return this.sitePageUpload(data, files, signal)
+  }
+
+  async apiKeyUpload(
+    data: TrackerUploadData,
+    files: TrackerUploadFiles,
+    signal?: AbortSignal
+  ): Promise<TrackerUploadResult> {
+    await this.ensureAuthenticated(signal)
+    return this.withUploadRecovery(files, () => this.apiKeyUploadOnce(data, files, signal), signal)
+  }
+
+  private async apiKeyUploadOnce(
+    data: TrackerUploadData,
+    files: TrackerUploadFiles,
+    signal?: AbortSignal
+  ): Promise<TrackerUploadResult> {
+    const payload = cloneUploadData(data)
+    payload.auth = this.authkey ?? ''
+
+    const resp = await this.request('POST', `${this.siteUrl}/ajax.php`, {
+      query: { action: 'upload' },
+      body: composeUploadFormData(files, payload),
+      preferApiKey: true,
+      timeoutMs: Math.max(this.timeoutMs, 30_000),
+      maxAttempts: 1,
+      signal
+    })
+
+    let envelope: GazelleEnvelope<Record<string, unknown>>
+    try {
+      envelope = JSON.parse(resp.text) as GazelleEnvelope<Record<string, unknown>>
+    } catch {
+      throw new Error('Invalid upload response')
+    }
+    if (envelope?.status === 'failure') {
+      throw new TrackerRequestError(String(envelope.error ?? resp.text))
+    }
+    if (envelope?.status !== 'success') throw new Error('Invalid upload response')
+
+    const body = envelope.response ?? {}
+    const requestId =
+      (typeof body.requestid === 'number' ? body.requestid : undefined) ??
+      (asRecord(body.fillRequest).requestId as number | undefined)
+    let filledRequestUrl: string | undefined
+    if (typeof requestId === 'number') {
+      if (requestId === -1) {
+        throw new Error('Request fill failed after upload')
+      }
+      filledRequestUrl = this.requestUrl(requestId)
+    }
+
+    const torrentId =
+      (typeof body.torrentid === 'number' ? body.torrentid : undefined) ??
+      (typeof body.torrentId === 'number' ? body.torrentId : undefined) ??
+      0
+    const groupId =
+      (typeof body.groupid === 'number' ? body.groupid : undefined) ??
+      (typeof body.groupId === 'number' ? body.groupId : undefined) ??
+      0
+
+    if (!torrentId || !groupId) {
+      throw new Error('Upload response is missing the torrent or group ID')
+    }
+
+    return { torrentId, groupId, filledRequestUrl }
+  }
+
+  async sitePageUpload(
+    data: TrackerUploadData,
+    files: TrackerUploadFiles,
+    signal?: AbortSignal
+  ): Promise<TrackerUploadResult> {
+    if (!this.sessionCookie) {
+      throw new TrackerRequestError('session cookie required for site page upload')
+    }
+    await this.ensureAuthenticated(signal)
+    return this.withUploadRecovery(files, () => this.sitePageUploadOnce(data, files, signal), signal)
+  }
+
+  private async sitePageUploadOnce(
+    data: TrackerUploadData,
+    files: TrackerUploadFiles,
+    signal?: AbortSignal
+  ): Promise<TrackerUploadResult> {
+    const payload = cloneUploadData(data)
+    payload.auth = this.authkey ?? ''
+
+    const groupIdValue = payload.groupid
+    const groupId =
+      typeof groupIdValue === 'number'
+        ? groupIdValue
+        : typeof groupIdValue === 'string'
+          ? Number(groupIdValue)
+          : undefined
+    const url =
+      groupId !== undefined && Number.isFinite(groupId)
+        ? `${this.siteUrl}/upload.php?groupid=${groupId}`
+        : `${this.siteUrl}/upload.php`
+
+    const resp = await this.request('POST', url, {
+      body: composeUploadFormData(files, payload),
+      preferApiKey: false,
+      timeoutMs: Math.max(this.timeoutMs, 30_000),
+      maxAttempts: 1,
+      signal
+    })
+
+    if (this.announce && resp.text.includes(this.announce)) {
+      const error = extractSiteUploadError(resp.text)
+      if (error) {
+        throw new TrackerRequestError(`Site upload failed: ${error} (${resp.status})`)
+      }
+    }
+
+    if (resp.url.includes('requests.php')) {
+      try {
+        const torrentId = this.parseTorrentIdFromFilledRequestPage(resp.text)
+        const resolvedGroupId = (await this.torrentGroupIdFromTorrentId(torrentId, signal)) ?? 0
+        return { torrentId, groupId: resolvedGroupId, filledRequestUrl: resp.url }
+      } catch (err) {
+        const message = extractHtmlErrorMessage(resp.text) ?? resp.text
+        throw new Error(
+          `Request fill failed: ${message}`,
+          { cause: err instanceof Error ? err : undefined }
+        )
+      }
+    }
+
+    try {
+      return this.parseMostRecentTorrentAndGroupIdFromGroupPage(resp.text)
+    } catch (err) {
+      throw new Error(
+        'Could not read the upload result from the site page',
+        { cause: err instanceof Error ? err : undefined }
+      )
+    }
+  }
+
+  private async withUploadRecovery(
+    files: TrackerUploadFiles,
+    send: () => Promise<TrackerUploadResult>,
+    signal?: AbortSignal
+  ): Promise<TrackerUploadResult> {
+    if (signal?.aborted) throw abortReason(signal)
+    const data = files.torrentData instanceof Blob
+      ? new Uint8Array(await files.torrentData.arrayBuffer())
+      : files.torrentData instanceof ArrayBuffer
+        ? new Uint8Array(files.torrentData)
+        : files.torrentData
+    let hash: string
+    try {
+      const meta = bencode.decode(data) as unknown as TorrentMeta
+      if (
+        !meta?.info || typeof meta.info !== 'object' ||
+        Array.isArray(meta.info) || ArrayBuffer.isView(meta.info)
+      ) {
+        throw new Error('Missing info dictionary')
+      }
+      hash = infoHash(meta)
+    } catch (cause) {
+      throw new TrackerRequestError('Invalid torrent file. Upload was not sent.', { cause })
+    }
+
+    // Check every attempt, including retries made after restarting the app.
+    // A failed lookup must not be mistaken for proof that no upload exists.
+    try {
+      const existing = await this.findUploadedTorrent(hash, signal)
+      if (existing) return existing
+    } catch (cause) {
+      if (signal?.aborted) throw abortReason(signal)
+      throw new TrackerRequestError(
+        'Could not check for an existing torrent. Upload was not sent.',
+        { cause }
+      )
+    }
+
+    try {
+      return await send()
+    } catch (cause) {
+      if (signal?.aborted) throw abortReason(signal)
+      // Explicit tracker rejections retain their error message. Network errors,
+      // server errors and unreadable success responses need reconciliation.
+      if (cause instanceof TrackerRequestError || cause instanceof TrackerLoginError) throw cause
+      try {
+        const uploaded = await this.findUploadedTorrent(hash, signal)
+        if (uploaded) return uploaded
+      } catch {
+        if (signal?.aborted) throw abortReason(signal)
+      }
+      // Even a negative lookup can race an upload still being processed. Never
+      // repeat the POST automatically after an uncertain result.
+      throw new TrackerUploadUncertainError(hash, cause)
+    }
+  }
+
+  private async findUploadedTorrent(
+    hash: string,
+    signal?: AbortSignal
+  ): Promise<TrackerUploadResult | null> {
+    let response: unknown
+    try {
+      response = await this.apiCall('torrent', { hash: hash.toUpperCase() }, signal)
+    } catch (err) {
+      // Gazelle's current and legacy hash endpoints use these errors when a
+      // valid hash has no matching torrent. Other errors are not a negative hit.
+      if (
+        err instanceof TrackerRequestError &&
+        /^(bad parameters|bad hash parameter)$/i.test(err.message)
+      ) {
+        return null
+      }
+      throw err
+    }
+    const body = asRecord(response)
+    const torrent = asRecord(body.torrent)
+    const torrentId = Number(torrent.id)
+    const groupId = Number(asRecord(body.group).id)
+    if (
+      !Number.isSafeInteger(torrentId) || torrentId <= 0 ||
+      !Number.isSafeInteger(groupId) || groupId <= 0 ||
+      (torrent.infoHash !== undefined && String(torrent.infoHash).toLowerCase() !== hash)
+    ) {
+      throw new TrackerRequestError('Invalid torrent lookup response')
+    }
+    return { torrentId, groupId }
+  }
+
+  parseMostRecentTorrentAndGroupIdFromGroupPage(text: string): TrackerUploadResult {
+    return parseMostRecentTorrentAndGroupIdFromGroupPage(text)
+  }
+
+  parseTorrentIdFromFilledRequestPage(text: string): number {
+    return parseTorrentIdFromFilledRequestPage(text)
+  }
+
+  async enrichUploadDataFromGroup(
+    data: TrackerUploadData,
+    groupId: number,
+    signal?: AbortSignal
+  ): Promise<void> {
+    if (!this.sessionCookie) {
+      throw new TrackerRequestError('session cookie required to scrape upload form')
+    }
+    const resp = await this.request('GET', `${this.siteUrl}/upload.php`, {
+      query: { groupid: String(groupId) },
+      preferApiKey: false,
+      timeoutMs: Math.max(this.timeoutMs, 10_000),
+      signal
+    })
+    const prefill = parseUploadFormPrefill(resp.text)
+    Object.assign(data, prefill)
+  }
+
+  lossyReportType(source: string): string {
+    return source === 'WEB' ? 'lossywebapproval' : 'lossyapproval'
+  }
+
+  async reportLossyMaster(
+    torrentId: number,
+    comment: string,
+    source: string,
+    signal?: AbortSignal
+  ): Promise<void> {
+    if (!this.sessionCookie) {
+      throw new TrackerRequestError('session cookie required for lossy master reports')
+    }
+    await this.ensureAuthenticated(signal)
+
+    const body = new URLSearchParams()
+    body.set('auth', this.authkey ?? '')
+    body.set('torrentid', String(torrentId))
+    body.set('categoryid', '1')
+    body.set('type', this.lossyReportType(source))
+    body.set('extra', comment)
+    body.set('submit', 'True')
+
+    const resp = await this.request('POST', `${this.siteUrl}/reportsv2.php`, {
+      query: { action: 'takereport' },
+      body,
+      preferApiKey: false,
+      timeoutMs: this.timeoutMs,
+      signal
+    })
+
+    if (!resp.url.includes('torrents.php')) {
+      throw new TrackerRequestError(
+        `Failed to report torrent for lossy master: unexpected redirect to ${resp.url} (status ${resp.status})`
+      )
+    }
+  }
+
+  protected async request(
+    method: string,
+    url: string,
+    options: {
+      query?: Record<string, string>
+      body?: FormData | URLSearchParams
+      preferApiKey: boolean
+      timeoutMs: number
+      signal?: AbortSignal
+      skipAuth?: boolean
+      maxAttempts?: number
+    }
+  ): Promise<HttpResult> {
+    if (!options.skipAuth) {
+      await this.ensureAuthenticated(options.signal)
+    }
+
+    const requestStarted = Date.now()
+    const maxAttempts = options.maxAttempts ?? MAX_ATTEMPTS
+    let lastError: Error | undefined
+    for (let attempt = 0; attempt < maxAttempts; attempt++) {
+      try {
+        return await this.requestOnce(method, url, options, {
+          attempt: attempt + 1,
+          maxAttempts,
+          requestStarted
+        })
+      } catch (err) {
+        if (!(err instanceof RetryableError)) throw err
+        lastError = err
+        if (attempt + 1 >= maxAttempts) break
+        await sleep(RETRY_WAIT_MS)
+      }
+    }
+    throw lastError ?? new TrackerRequestError('request failed after retries')
+  }
+
+  protected async requestOnce(
+    method: string,
+    url: string,
+    options: {
+      query?: Record<string, string>
+      body?: FormData | URLSearchParams
+      preferApiKey: boolean
+      timeoutMs: number
+      signal?: AbortSignal
+    },
+    trace: { attempt: number; maxAttempts: number; requestStarted: number }
+  ): Promise<HttpResult> {
+    const usesApiKey = usesApiKeyAuth(this.apiKey, options.preferApiKey)
+    await (usesApiKey
+      ? this.rateLimiters.apiKey
+      : this.rateLimiters.session
+    ).acquire(options.signal)
+
+    const parsed = new URL(url)
+    for (const [key, value] of Object.entries(options.query ?? {})) {
+      if (value) parsed.searchParams.set(key, value)
+    }
+    const endpoint = trackerEndpoint(parsed)
+
+    const headers = authHeaders({
+      apiKey: this.apiKey,
+      apiKeyPrefix: this.apiKeyPrefix,
+      sessionCookie: this.sessionCookie,
+      preferApiKey: options.preferApiKey,
+      userAgent: this.userAgent
+    })
+
+    const timeout =
+      options.timeoutMs > 0 ? AbortSignal.timeout(options.timeoutMs) : undefined
+    const signals = [options.signal, timeout].filter(Boolean) as AbortSignal[]
+    const signal = signals.length > 1 ? AbortSignal.any(signals) : signals[0]
+
+    let response: Response
+    try {
+      response = await fetch(parsed.toString(), {
+        method,
+        headers,
+        body: options.body,
+        signal,
+        redirect: 'follow'
+      })
+    } catch (err) {
+      if (trace.attempt === trace.maxAttempts) {
+        logDiagnostic('tracker_request', {
+          tracker: this.trackerId,
+          attempts: trace.attempt,
+          method,
+          endpoint,
+          authMode: usesApiKey ? 'api' : 'session',
+          result: 'error',
+          elapsedMs: Date.now() - trace.requestStarted,
+          ...diagnosticError(err)
+        })
+      }
+      throw new RetryableError('network request failed', {
+        cause: err instanceof Error ? err : undefined
+      })
+    }
+
+    const text = await response.text()
+    const contentType = response.headers.get('content-type') ?? ''
+    const kind = responseKind(contentType, text)
+    const retryableResponse =
+      response.status === 429 ||
+      [500, 502, 503, 504].includes(response.status) ||
+      /rate limit/i.test(text)
+    if (!retryableResponse || trace.attempt === trace.maxAttempts) {
+      logDiagnostic('tracker_request', {
+        tracker: this.trackerId,
+        attempts: trace.attempt,
+        method,
+        endpoint,
+        authMode: usesApiKey ? 'api' : 'session',
+        result: 'response',
+        status: response.status,
+        redirected: Boolean(response.redirected) || response.url !== parsed.toString(),
+        responseKind: kind,
+        elapsedMs: Date.now() - trace.requestStarted,
+        ...jsonEnvelopeFields(kind, text)
+      })
+    }
+
+    if (response.status === 401 || kind === 'login-page') {
+      throw new TrackerLoginError(extractErrorMessage(text) || 'authentication failed')
+    }
+    if (kind === 'security-page') {
+      throw new TrackerRequestError('blocked by security page')
+    }
+
+    if (response.status === 429 || /rate limit/i.test(text)) {
+      const retryAfterHeader = response.headers.get('Retry-After')
+      const retryAfter = Number(retryAfterHeader ?? '1')
+      const waitSeconds = Number.isFinite(retryAfter) && retryAfter > 0 ? retryAfter : 1
+      if (trace.attempt < trace.maxAttempts) await sleep(waitSeconds * 1000)
+      throw new RetryableError('rate limit exceeded')
+    }
+
+    if ([500, 502, 503, 504].includes(response.status)) {
+      throw new RetryableError(`server error ${response.status}`)
+    }
+
+    if (response.status < 200 || response.status >= 300) {
+      throw new TrackerRequestError(
+        extractErrorMessage(text) || `request failed with status ${response.status}`
+      )
+    }
+
+    return {
+      text,
+      url: response.url,
+      status: response.status,
+      headers: response.headers
+    }
+  }
+}
+
+function trackerEndpoint(url: URL): string {
+  const file = url.pathname.split('/').filter(Boolean).at(-1) ?? 'root'
+  const action = url.searchParams.get('action')
+  const safeFile = file.replace(/[^a-z0-9._-]/gi, '_').slice(0, 80)
+  const safeAction = action?.replace(/[^a-z0-9._-]/gi, '_').slice(0, 80)
+  return safeAction ? `${safeFile}:${safeAction}` : safeFile
+}
+
+function parseEnvelope<T>(text: string): T {
+  let envelope: GazelleEnvelope<T>
+  try {
+    envelope = JSON.parse(text) as GazelleEnvelope<T>
+  } catch {
+    throw new TrackerRequestError('invalid JSON response')
+  }
+  if (envelope.status !== 'success') {
+    const message = String(envelope.error ?? 'request failed')
+    if (isAuthFailureMessage(message)) throw new TrackerLoginError(message)
+    throw new TrackerRequestError(message)
+  }
+  return envelope.response as T
+}
+
+function parsePreviewResponse(text: string): string {
+  const trimmed = text.trim()
+  if (!trimmed) throw new TrackerRequestError('preview response was empty')
+
+  // Both trackers label successful preview HTML as JSON. Only treat the body
+  // as an envelope when it really parses as one; ordinary descriptions may
+  // begin with a brace.
+  if (trimmed.startsWith('{')) {
+    let envelope: GazelleEnvelope<unknown> | undefined
+    try {
+      envelope = JSON.parse(trimmed) as GazelleEnvelope<unknown>
+    } catch {
+      /* rendered text, not an envelope */
+    }
+    if (envelope?.status === 'failure') {
+      const message = String(envelope.error ?? 'preview request failed')
+      if (isAuthFailureMessage(message)) throw new TrackerLoginError(message)
+      throw new TrackerRequestError(message)
+    }
+    if (envelope?.status === 'success' && typeof envelope.response === 'string') {
+      return envelope.response
+    }
+  }
+
+  return text
+}
+
+function extractErrorMessage(text: string): string {
+  try {
+    const parsed = JSON.parse(text) as { error?: unknown }
+    if (typeof parsed.error === 'string' && parsed.error.trim()) return parsed.error.trim()
+  } catch {
+    /* ignore */
+  }
+  return ''
+}
+
+function isAuthFailureMessage(message: string): boolean {
+  return /login|auth|session|cookie|unauthor|invalid(?: api)? key|credentials/i.test(message)
+}
+
+function abortReason(signal: AbortSignal): Error {
+  return signal.reason instanceof Error
+    ? signal.reason
+    : new DOMException('The operation was aborted', 'AbortError')
+}
+
+function sleep(ms: number, signal?: AbortSignal): Promise<void> {
+  if (!signal) return new Promise((resolve) => setTimeout(resolve, ms))
+  return new Promise((resolve, reject) => {
+    if (signal.aborted) {
+      reject(abortReason(signal))
+      return
+    }
+    const timer = setTimeout(() => {
+      signal.removeEventListener('abort', onAbort)
+      resolve()
+    }, ms)
+    const onAbort = (): void => {
+      clearTimeout(timer)
+      reject(abortReason(signal))
+    }
+    signal.addEventListener('abort', onAbort, { once: true })
+  })
+}
+
+function cloneUploadData(data: TrackerUploadData): TrackerUploadData {
+  const out: TrackerUploadData = {}
+  for (const [key, value] of Object.entries(data)) {
+    out[key] = Array.isArray(value) ? [...value] : value
+  }
+  return out
+}
+
+export function composeUploadFormData(files: TrackerUploadFiles, data: TrackerUploadData): FormData {
+  const form = new FormData()
+  const torrentBlob =
+    files.torrentData instanceof Blob
+      ? files.torrentData
+      : new Blob([files.torrentData], { type: 'application/octet-stream' })
+  form.append('file_input', torrentBlob, 'meowmeow.torrent')
+
+  for (const log of files.logFiles ?? []) {
+    const logBlob =
+      log.data instanceof Blob ? log.data : new Blob([log.data], { type: 'application/octet-stream' })
+    form.append('logfiles[]', logBlob, log.filename)
+  }
+
+  for (const [key, value] of Object.entries(data)) {
+    if (Array.isArray(value)) {
+      for (const item of value) addFormField(form, key, item)
+    } else {
+      addFormField(form, key, value)
+    }
+  }
+  return form
+}
+
+function addFormField(form: FormData, key: string, value: string | number | boolean): void {
+  if (value === true) {
+    form.append(key, 'on')
+    return
+  }
+  if (value === false || value === null || value === undefined) return
+  form.append(key, String(value))
+}

@@ -1,0 +1,186 @@
+import { join } from 'node:path'
+import { describe, expect, it, vi } from 'vitest'
+import { defaultConfig } from '@main/core/config/defaults'
+import { newState, stepIndex, type State } from '@main/core/uploadflow'
+import { workspaceRoot } from '@main/core/appdata/workspace'
+import { UploadSession } from '@main/services/uploadSession'
+import { automaticToolResolver, type ToolResolver } from '@main/core/tools/binaries'
+
+const mocks = vi.hoisted(() => ({ healthcheckTrackers: vi.fn() }))
+
+vi.mock('@main/core/tools/trackers/health', () => ({
+  healthcheckTrackers: mocks.healthcheckTrackers
+}))
+
+function validState(): State {
+  const state = newState()
+  state.fileChecks.integrity = {
+    status: 'passed',
+    checkedCount: 1,
+    failures: [],
+    repairedPaths: [],
+    repairErrors: []
+  }
+  state.currentStep = stepIndex('upload') ?? 6
+  state.draft.workspacePath = '/workspace/Album'
+  state.upload = {
+    selectedTrackerIds: ['redacted'],
+    title: 'Album',
+    artists: [{ name: 'Artist', importance: 1 }],
+    year: 2020,
+    media: 'WEB',
+    tags: 'electronic',
+    releaseType: 'Album',
+    formats: [
+      {
+        id: 'source',
+        label: 'FLAC',
+        folderPath: '/workspace/Album',
+        format: 'FLAC',
+        bitrate: 'Lossless',
+        otherBitrate: '',
+        vbr: false,
+        releaseDesc: '',
+        logfileNames: []
+      }
+    ]
+  }
+  return state
+}
+
+describe('UploadSession tracker health gate', () => {
+  it('stops before image hosting when a destination auth path is not ready', async () => {
+    const cfg = defaultConfig()
+    cfg.trackers.redacted = {
+      ...cfg.trackers.redacted,
+      enabled: true,
+      siteUrl: 'redacted.example',
+      announceUrl: 'announce.redacted.example',
+      apiKey: 'api-key',
+      sessionCookie: 'session-cookie',
+      coverImageHost: 'catbox'
+    }
+    mocks.healthcheckTrackers.mockResolvedValue([
+      { id: 'trackers:redacted:api', name: 'Redacted API', status: 'available' },
+      {
+        id: 'trackers:redacted:session',
+        name: 'Redacted Session',
+        status: 'failing',
+        detail: 'expired session'
+      }
+    ])
+
+    const session = new UploadSession({
+      appVersion: 'test',
+      userDataPath: '',
+      getConfig: () => cfg,
+      trashItem: async () => undefined,
+      tools: automaticToolResolver,
+      send: () => undefined
+    })
+    const runtime = (session as unknown as { runtime: { apply: (next: State) => void } }).runtime
+    runtime.apply(validState())
+    vi.spyOn(session, 'ensureUploadReport').mockResolvedValue()
+    const hostImages = vi.fn()
+    ;(session as unknown as { hostImagesForSubmit: typeof hostImages }).hostImagesForSubmit = hostImages
+
+    await expect(session.submitUpload()).resolves.toEqual({
+      ok: false,
+      error: 'Tracker health checks must pass before uploading: Redacted Session: expired session.'
+    })
+    expect(mocks.healthcheckTrackers).toHaveBeenCalledWith(cfg, ['redacted'], 'upload')
+    expect(hostImages).not.toHaveBeenCalled()
+    expect(session.getState().upload.phase).toBe('failed')
+  })
+
+  it('stops before tracker submission when cover hosting fails', async () => {
+    const cfg = defaultConfig()
+    cfg.trackers.redacted = {
+      ...cfg.trackers.redacted,
+      enabled: true,
+      siteUrl: 'redacted.example',
+      announceUrl: 'announce.redacted.example',
+      apiKey: 'api-key',
+      sessionCookie: 'session-cookie',
+      coverImageHost: 'imgbb'
+    }
+    cfg.imageHosts.imgbb = { enabled: true, apiKey: 'image-key' }
+    mocks.healthcheckTrackers.mockResolvedValue([
+      { id: 'trackers:redacted:api', name: 'Redacted API', status: 'available' },
+      { id: 'trackers:redacted:session', name: 'Redacted Session', status: 'available' }
+    ])
+
+    const session = new UploadSession({
+      appVersion: 'test',
+      userDataPath: '',
+      getConfig: () => cfg,
+      trashItem: async () => undefined,
+      tools: automaticToolResolver,
+      send: () => undefined
+    })
+    const runtime = (session as unknown as { runtime: { apply: (next: State) => void } }).runtime
+    runtime.apply(validState())
+    vi.spyOn(session, 'ensureUploadReport').mockResolvedValue()
+    const hostImages = vi
+      .fn()
+      .mockResolvedValue('Failed to upload Redacted cover to imgbb.')
+    ;(session as unknown as { hostImagesForSubmit: typeof hostImages }).hostImagesForSubmit = hostImages
+
+    await expect(session.submitUpload()).resolves.toEqual({
+      ok: false,
+      error: 'Failed to upload Redacted cover to imgbb.'
+    })
+    expect(hostImages).toHaveBeenCalledWith(cfg, ['redacted'], expect.any(Object))
+    expect(session.getState().upload.phase).toBe('failed')
+    expect(session.getState().upload.submissions).toBeUndefined()
+  })
+})
+
+function missingTools(): ToolResolver {
+  return {
+    resolve: async () => ({ status: 'missing', reason: 'Missing' }),
+    require: async () => {
+      throw new Error('Missing')
+    }
+  }
+}
+
+describe('UploadSession tool health gate', () => {
+  it('does not start a new upload when a required binary is missing', async () => {
+    const session = new UploadSession({
+      appVersion: 'test',
+      userDataPath: '',
+      getConfig: () => defaultConfig(),
+      trashItem: async () => undefined,
+      tools: missingTools(),
+      send: () => undefined
+    })
+    const before = session.getState()
+
+    await expect(session.startNew('/tmp/album')).rejects.toThrow(
+      'Tool health checks must pass before uploading: SoX: Missing; FLAC: Missing; metaflac: Missing; LAME: Missing.'
+    )
+    expect(session.getState()).toEqual(before)
+  })
+
+  it('does not resume an upload when a required binary is missing', async () => {
+    const userDataPath = '/tmp/avaroha-user'
+    const workspacePath = join(workspaceRoot(userDataPath), 'ws', 'Album')
+    const session = new UploadSession({
+      appVersion: 'test',
+      userDataPath,
+      getConfig: () => defaultConfig(),
+      trashItem: async () => undefined,
+      tools: missingTools(),
+      send: () => undefined
+    })
+    const runtime = (session as unknown as { runtime: { apply: (next: State) => void } }).runtime
+    runtime.apply(validState())
+    const before = session.getState()
+
+    await expect(session.resume(workspacePath)).rejects.toThrow(
+      'Tool health checks must pass before uploading: SoX: Missing; FLAC: Missing; metaflac: Missing; LAME: Missing.'
+    )
+    expect(session.getState()).toEqual(before)
+  })
+})

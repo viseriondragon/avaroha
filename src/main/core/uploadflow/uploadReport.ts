@@ -1,0 +1,407 @@
+import { copyFile, readFile } from 'node:fs/promises'
+import { basename, join, resolve } from 'node:path'
+import type { Config, CoverImageHostId } from '@shared/types/config'
+import { trackerName } from '@shared/trackers'
+import type {
+  BitDepth,
+  Bitrate,
+  HostedCoverImage,
+  Track,
+  UploadFormatPayload,
+  UploadSnapshot,
+  UploadTrackerId
+} from '@shared/types'
+import { enabledTrackerOptions } from '@shared/config/trackers'
+import { derivedUploadFieldsFromTags } from '@shared/upload/derivedFields'
+import { discoverLogFiles } from '@main/core/tools/diagnostics/sourceMedia'
+import { discoverFLACFiles } from '@main/core/tools/flacFiles'
+import { enumerateReleaseFiles, totalSize } from '@main/core/tools/releaseFiles'
+import { readFLACStreamInfo } from '@main/core/tools/diagnostics/mqa'
+import {
+  albumDescMetadataFromRelease,
+  generateAlbumDescription,
+  generateReleaseDescription,
+  type TrackDescInput
+} from '@main/core/tools/upload/descriptions'
+import {
+  generateConversionDescription,
+  generateTranscodeDescription
+} from '@main/core/tools/transcode'
+import { coverFingerprint, downloadCoverIfNonexistent } from '@main/core/tools/upload/cover'
+import { uploadImageToHost } from '@main/core/tools/imagehosts/upload'
+import { isCoverImageHostId, isValidCoverImageHost } from '@shared/config/imageHosts'
+import { trackerEncoding } from '@shared/upload/encodings'
+import { emptyGroupIds } from '@shared/upload/groupIds'
+import type { State } from './state'
+import { emptyGroupSearch } from './groupSearch'
+
+export function genresToTags(genres: string[] | undefined): string {
+  return (genres ?? [])
+    .map((genre) => genre.trim().toLowerCase())
+    .filter(Boolean)
+    .join(', ')
+}
+
+export function resolveUploadTags(s: State): string {
+  const proposed = genresToTags(s.tags.proposed?.genres)
+  if (proposed) return proposed
+  return genresToTags(s.tags.current?.genres)
+}
+
+export function fingerprintUploadInputs(s: State, cfg: Config, version: string): string {
+  const trackers = enabledTrackerOptions(cfg).sort().join(',')
+  const proposed = s.tags.proposed ?? {}
+  const jobs = (s.transcode.jobs ?? [])
+    .filter((job) => job.status === 'succeeded')
+    .map((job) => `${job.optionId}:${job.outputPath ?? ''}`)
+    .sort()
+  const selected = [...(s.transcode.selectedOptionIds ?? [])].sort()
+  return JSON.stringify({
+    version,
+    trackers,
+    workspace: s.draft.workspacePath,
+    filePlan: s.files.apply.appliedHash ?? '',
+    media: s.draft.sourceMedia,
+    lossy: s.draft.lossyMaster,
+    albumDescriptionTemplateId: cfg.naming.albumDescriptionTemplateId,
+    useUpcAsCatNo: cfg.workflow.useUpcAsCatNo,
+    proposed: {
+      artists: proposed.artists,
+      title: proposed.title,
+      groupYear: proposed.groupYear,
+      year: proposed.year,
+      editionTitle: proposed.editionTitle,
+      label: proposed.label,
+      catNo: proposed.catNo,
+      upc: proposed.upc,
+      genres: proposed.genres,
+      releaseType: proposed.releaseType,
+      comment: proposed.comment,
+      urls: proposed.urls,
+      tracks: proposed.tracks
+    },
+    metaUrl: s.metadata.selected?.url ?? '',
+    encoding: s.transcode.inspection?.encoding,
+    sampleRate: s.transcode.inspection?.sampleRate,
+    hybrid: s.transcode.inspection?.hybrid,
+    selected,
+    jobs
+  })
+}
+
+export async function buildUploadSnapshot(
+  s: State,
+  cfg: Config,
+  options: { version: string; previousImage?: string }
+): Promise<UploadSnapshot> {
+  const proposed = s.tags.proposed ?? {}
+  const inspection = s.transcode.inspection
+  const trackerIds = enabledTrackerOptions(cfg)
+  const sourceUrl = s.metadata.selected?.url?.trim() || undefined
+  const trackInputs = await collectTrackDescInputs(
+    s.draft.workspacePath,
+    proposed.tracks,
+    s.files.apply.files.map((file) => file.currentPath)
+  )
+  const albumDesc = generateAlbumDescription(
+    trackInputs,
+    albumDescMetadataFromRelease(proposed, {
+      sourceUrl,
+      formats: s.draft.sourceMedia || undefined,
+      templateId: cfg.naming.albumDescriptionTemplateId
+    })
+  )
+  const bitDepth = inspection?.encoding === '24bit Lossless' ? 24 : 16
+  const sampleRate = inspection?.sampleRate ?? 0
+  const hybrid = inspection?.hybrid ?? false
+  const sourceReleaseDesc = generateReleaseDescription({
+    bitDepth,
+    sampleRate,
+    hybrid,
+    lossyMaster: s.draft.lossyMaster,
+    sourceUrl,
+    metadataUrls: proposed.urls,
+    tracks: hybrid ? trackInputs : undefined
+  })
+
+  const logfileNames =
+    s.draft.sourceMedia === 'CD'
+      ? (await discoverLogFiles(s.draft.workspacePath)).map((file) => file.relativePath)
+      : []
+
+  const formats: UploadFormatPayload[] = [
+    {
+      id: 'source',
+      label: `FLAC ${inspection?.encoding ?? 'Lossless'}`,
+      folderPath: s.draft.workspacePath,
+      format: 'FLAC',
+      bitrate: inspection?.encoding ?? 'Lossless',
+      otherBitrate: '',
+      vbr: false,
+      releaseDesc: sourceReleaseDesc,
+      logfileNames
+    }
+  ]
+
+  const selectedIds = new Set(s.transcode.selectedOptionIds ?? [])
+  const optionsById = new Map((inspection?.options ?? []).map((option) => [option.id, option]))
+  for (const job of s.transcode.jobs ?? []) {
+    if (!selectedIds.has(job.optionId)) continue
+    if (job.status !== 'succeeded') continue
+    if (!job.outputPath) continue
+    const option = optionsById.get(job.optionId)
+    if (!option) continue
+
+    if (option.action === 'transcode' && option.bitrate) {
+      formats.push({
+        id: option.id,
+        label: option.name,
+        folderPath: job.outputPath,
+        format: 'MP3',
+        bitrate: trackerEncoding(option.bitrate),
+        otherBitrate: '',
+        vbr: option.bitrate === 'V0',
+        releaseDesc: generateTranscodeDescription(option.bitrate as Bitrate),
+        logfileNames: []
+      })
+      continue
+    }
+
+    if (option.action === 'downconvert') {
+      const targetDepth = (option.targetBitDepth ?? 16) as BitDepth
+      const targetRate = option.targetSampleRate ?? null
+      formats.push({
+        id: option.id,
+        label: option.name,
+        folderPath: job.outputPath,
+        format: 'FLAC',
+        bitrate: targetDepth === 24 ? '24bit Lossless' : 'Lossless',
+        otherBitrate: '',
+        vbr: false,
+        releaseDesc: generateConversionDescription(targetRate, targetDepth),
+        logfileNames: []
+      })
+    }
+  }
+
+  const cover = await resolveCoverImage({
+    workspacePath: s.draft.workspacePath,
+    coverUrl: proposed.cover,
+    previousImage: options.previousImage
+  })
+  await syncCoverToAlternateFormats(cover.coverPath, formats)
+  const sizedFormats = await sizeFormats(formats)
+  const derivedFromTags = derivedUploadFieldsFromTags(proposed, cfg.workflow)
+
+  return {
+    phase: 'ready',
+    selectedTrackerIds: trackerIds,
+    ...derivedFromTags,
+    derivedFromTags,
+    orpheusSplit: false,
+    unknown: false,
+    scene: false,
+    media: s.draft.sourceMedia || '',
+    tags: resolveUploadTags(s),
+    image: cover.image,
+    coverPath: cover.coverPath,
+    coverFingerprint: cover.coverFingerprint,
+    hostedCoverImages: {},
+    albumDesc,
+    groupIds: emptyGroupIds(),
+    formats: sizedFormats,
+    groupSearch: emptyGroupSearch(),
+    seededFrom: fingerprintUploadInputs(s, cfg, options.version),
+    error: undefined
+  }
+}
+
+export async function syncCoverToAlternateFormats(
+  coverPath: string | undefined,
+  formats: readonly UploadFormatPayload[]
+): Promise<boolean> {
+  const sourcePath = (coverPath ?? '').trim()
+  const alternateFormats = formats.filter((format) => format.id !== 'source')
+  if (!sourcePath || alternateFormats.length === 0) return false
+
+  const source = resolve(sourcePath)
+  const sourceData = await readFile(source)
+  let changed = false
+
+  for (const format of alternateFormats) {
+    const destination = resolve(join(format.folderPath, basename(source)))
+    if (destination === source) continue
+    if (await fileMatches(destination, sourceData)) continue
+    await copyFile(source, destination)
+    changed = true
+  }
+
+  return changed
+}
+
+export async function sizeFormats(
+  formats: readonly UploadFormatPayload[]
+): Promise<UploadFormatPayload[]> {
+  return Promise.all(
+    formats.map(async (format) => ({
+      ...format,
+      sizeBytes: totalSize(await enumerateReleaseFiles(format.folderPath))
+    }))
+  )
+}
+
+async function fileMatches(path: string, expected: Buffer): Promise<boolean> {
+  try {
+    return (await readFile(path)).equals(expected)
+  } catch (err) {
+    if ((err as NodeJS.ErrnoException).code === 'ENOENT') return false
+    throw err
+  }
+}
+
+export async function resolveCoverImage(options: {
+  workspacePath: string
+  coverUrl?: string
+  previousImage?: string
+}): Promise<{ image: string; coverPath: string; coverFingerprint: string }> {
+  if (!options.workspacePath) return { image: '', coverPath: '', coverFingerprint: '' }
+
+  const { path: coverPath } = await downloadCoverIfNonexistent(
+    options.workspacePath,
+    options.coverUrl
+  )
+  return {
+    image: (options.previousImage ?? '').trim(),
+    coverPath: coverPath ?? '',
+    coverFingerprint: await coverFingerprint(coverPath)
+  }
+}
+
+export interface HostCoverImagesResult {
+  hostedCoverImages: Partial<Record<UploadTrackerId, HostedCoverImage>>
+  error?: string
+}
+
+export async function hostCoverImagesForSubmit(
+  s: State,
+  cfg: Config,
+  trackerIds: readonly UploadTrackerId[]
+): Promise<HostCoverImagesResult> {
+  const upload = s.upload
+  const hostedCoverImages = structuredClone(upload.hostedCoverImages ?? {})
+  if ((upload.image ?? '').trim()) return { hostedCoverImages }
+
+  const coverPath = (upload.coverPath ?? '').trim()
+  if (!coverPath) return { hostedCoverImages }
+
+  const trackersByHost = new Map<CoverImageHostId, UploadTrackerId[]>()
+  const savedUrlByHost = new Map<CoverImageHostId, string>()
+  for (const image of Object.values(hostedCoverImages)) {
+    if (image && isCoverImageHostId(image.host) && image.url.trim()) {
+      savedUrlByHost.set(image.host, image.url.trim())
+    }
+  }
+  const errors: string[] = []
+  for (const trackerId of trackerIds) {
+    const groupId = upload.groupIds?.[trackerId]
+    if (typeof groupId === 'number' && Number.isFinite(groupId)) continue
+
+    const host = cfg.trackers[trackerId].coverImageHost.trim()
+    if (!host) {
+      delete hostedCoverImages[trackerId]
+      errors.push(`${trackerName(trackerId)} has no cover image host selected.`)
+      continue
+    }
+    if (!isCoverImageHostId(host) || !isValidCoverImageHost(cfg, trackerId, host)) {
+      delete hostedCoverImages[trackerId]
+      errors.push(`${trackerName(trackerId)} has an invalid cover image host: ${host}.`)
+      continue
+    }
+
+    const existing = hostedCoverImages[trackerId]
+    if (existing?.host === host && existing.url.trim()) continue
+    const savedUrl = savedUrlByHost.get(host)
+    if (savedUrl) {
+      hostedCoverImages[trackerId] = { host, url: savedUrl }
+      continue
+    }
+    const trackers = trackersByHost.get(host) ?? []
+    trackers.push(trackerId)
+    trackersByHost.set(host, trackers)
+  }
+
+  for (const [host, trackers] of trackersByHost) {
+    try {
+      const url = await uploadImageToHost(cfg, host, coverPath)
+      if (!url) {
+        errors.push(coverHostError(trackers, host))
+        continue
+      }
+      for (const trackerId of trackers) {
+        hostedCoverImages[trackerId] = { host, url }
+      }
+    } catch (error) {
+      const detail = error instanceof Error ? ` ${error.message}` : ''
+      errors.push(`${coverHostError(trackers, host)}${detail}`)
+    }
+  }
+
+  return {
+    hostedCoverImages,
+    ...(errors.length > 0 ? { error: errors.join(' ') } : {})
+  }
+}
+
+function coverHostError(trackers: readonly UploadTrackerId[], host: CoverImageHostId): string {
+  const names = trackers.map(trackerName).join(' and ')
+  return `Failed to upload ${names} cover to ${host}.`
+}
+
+async function collectTrackDescInputs(
+  workspacePath: string,
+  tracks: Track[] | undefined,
+  orderedPaths: string[] = []
+): Promise<TrackDescInput[]> {
+  if (!workspacePath) {
+    return (tracks ?? []).map((track) => trackToDesc(track, 0))
+  }
+  const files = await discoverFLACFiles(workspacePath)
+  const orderedFiles =
+    orderedPaths.length > 0
+      ? orderedPaths
+          .map((path) => files.find((file) => file.relativePath === path))
+          .filter((file): file is NonNullable<typeof file> => Boolean(file))
+      : files
+  const durations: number[] = []
+  for (const file of orderedFiles) {
+    try {
+      const info = await readFLACStreamInfo(file.absolutePath)
+      durations.push(info.durationSeconds)
+    } catch {
+      durations.push(0)
+    }
+  }
+  if (tracks && tracks.length > 0) {
+    return tracks.map((track, index) => trackToDesc(track, durations[index] ?? 0))
+  }
+  return orderedFiles.map((file, index) => ({
+    discNumber: '1',
+    trackNumber: String(index + 1).padStart(2, '0'),
+    title: file.relativePath.replace(/\.flac$/i, ''),
+    artists: [],
+    durationSeconds: durations[index] ?? 0
+  }))
+}
+
+function trackToDesc(track: Track, durationSeconds: number): TrackDescInput {
+  return {
+    discNumber: track.discNumber,
+    trackNumber: track.trackNumber,
+    title: track.title,
+    artists: (track.artists ?? []).map((artist) => ({
+      name: artist.name,
+      role: artist.role
+    })),
+    durationSeconds
+  }
+}

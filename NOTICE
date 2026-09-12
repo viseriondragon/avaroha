@@ -1,0 +1,19 @@
+Avaroha
+=======
+
+This project is a fork of Gravlax, the original work of gravlax7.
+
+    Upstream project: Gravlax
+    Author:           gravlax7
+    Source:           https://github.com/gravlax7/gravlax
+
+All credit for the original application — its design, code, and the seven-step
+release workflow — belongs to the upstream Gravlax project and its author.
+
+This fork ("Avaroha") adds:
+
+  - DesiGaane (DG) as a third Gazelle upload tracker.
+  - A Crosspost mode for reposting an existing release between RED, OPS, and DG inspired by RedCurry
+  - Multi-platform release builds (macOS / Windows / Linux).
+
+If you find this useful, please support and credit the original Gravlax project.
