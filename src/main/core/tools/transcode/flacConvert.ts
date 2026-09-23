@@ -3,6 +3,7 @@ import { mkdir, rm } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import type { BitDepth } from '@shared/types'
 import { automaticToolResolver, type ToolResolver } from '@main/core/tools/binaries'
+import { runWithAsciiPaths } from '@main/core/tools/soxPath'
 import { SOURCE_TORRENT_PLACEHOLDER } from '@main/core/tools/upload/descriptions'
 import { avarohaCreditLine } from '@main/core/tools/upload/branding'
 import { readFLACTags } from '@main/core/tags/extract'
@@ -150,37 +151,44 @@ async function runSox(
   signal: AbortSignal | undefined,
   tools: ToolResolver
 ): Promise<void> {
-  const args = [
-    src,
-    ...SOX_DEPTH_ARGS[bitDepth],
-    dst,
-    'rate',
-    '-v',
-    '-L',
-    String(targetRate),
-    'dither'
-  ]
-
   const executable = await tools.require('sox')
-  await new Promise<void>((resolve, reject) => {
-    const child = spawn(executable, args, { signal })
-    let stderr = ''
-    child.stderr.on('data', (chunk: Buffer) => {
-      stderr += chunk.toString('utf8')
-    })
-    child.on('error', reject)
-    child.on('close', (code) => {
-      if (code === 0) {
-        resolve()
-        return
-      }
-      reject(
-        new Error(
-          stderr.trim() || `sox conversion failed for ${src} with code ${code ?? 'unknown'}`
-        )
-      )
-    })
-  })
+  await runWithAsciiPaths(
+    [
+      { path: src, kind: 'input' },
+      { path: dst, kind: 'output' }
+    ],
+    (resolved) => {
+      const args = [
+        resolved.get(src)!,
+        ...SOX_DEPTH_ARGS[bitDepth],
+        resolved.get(dst)!,
+        'rate',
+        '-v',
+        '-L',
+        String(targetRate),
+        'dither'
+      ]
+      return new Promise<void>((resolve, reject) => {
+        const child = spawn(executable, args, { signal })
+        let stderr = ''
+        child.stderr.on('data', (chunk: Buffer) => {
+          stderr += chunk.toString('utf8')
+        })
+        child.on('error', reject)
+        child.on('close', (code) => {
+          if (code === 0) {
+            resolve()
+            return
+          }
+          reject(
+            new Error(
+              stderr.trim() || `sox conversion failed for ${src} with code ${code ?? 'unknown'}`
+            )
+          )
+        })
+      })
+    }
+  )
 }
 
 async function flacFolderMatchesSource(items: readonly ConvertItem[]): Promise<boolean> {

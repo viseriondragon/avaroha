@@ -4,6 +4,7 @@ import { discoverFLACFiles, type FlacFile } from '@main/core/tools/flacFiles'
 import { automaticToolResolver, type ToolId, type ToolResolver } from '@main/core/tools/binaries'
 import { readFLACStreamInfo } from '@main/core/tools/diagnostics/mqa'
 import { runCommand } from '@main/core/tools/runCommand'
+import { runWithAsciiPaths } from '@main/core/tools/soxPath'
 import { processFiles } from '@main/core/tools/transcode/processFiles'
 
 export interface SpectralSummary {
@@ -90,45 +91,54 @@ async function generateFile(
   const zoomStart = await zoomStartpoint(readDuration, file.absolutePath)
   const fullOutputPath = join(outputPath, `${String(index + 1).padStart(2, '0')} Full.png`)
   const zoomOutputPath = join(outputPath, `${String(index + 1).padStart(2, '0')} Zoom.png`)
-  const args = [
-    '--multi-threaded',
-    file.absolutePath,
-    '--buffer',
-    '128000',
-    '-n',
-    'remix',
-    '1',
-    'spectrogram',
-    '-x',
-    '2000',
-    '-y',
-    '513',
-    '-z',
-    '120',
-    '-w',
-    'Kaiser',
-    '-o',
-    fullOutputPath,
-    'remix',
-    '1',
-    'spectrogram',
-    '-x',
-    '500',
-    '-y',
-    '1025',
-    '-z',
-    '120',
-    '-w',
-    'Kaiser',
-    '-S',
-    String(zoomStart),
-    '-d',
-    '0:02',
-    '-o',
-    zoomOutputPath
-  ]
   try {
-    await run('sox', args, signal)
+    await runWithAsciiPaths(
+      [
+        { path: file.absolutePath, kind: 'input' },
+        { path: fullOutputPath, kind: 'output' },
+        { path: zoomOutputPath, kind: 'output' }
+      ],
+      (resolved) => {
+        const args = [
+          '--multi-threaded',
+          resolved.get(file.absolutePath)!,
+          '--buffer',
+          '128000',
+          '-n',
+          'remix',
+          '1',
+          'spectrogram',
+          '-x',
+          '2000',
+          '-y',
+          '513',
+          '-z',
+          '120',
+          '-w',
+          'Kaiser',
+          '-o',
+          resolved.get(fullOutputPath)!,
+          'remix',
+          '1',
+          'spectrogram',
+          '-x',
+          '500',
+          '-y',
+          '1025',
+          '-z',
+          '120',
+          '-w',
+          'Kaiser',
+          '-S',
+          String(zoomStart),
+          '-d',
+          '0:02',
+          '-o',
+          resolved.get(zoomOutputPath)!
+        ]
+        return run('sox', args, signal)
+      }
+    )
     return [fullOutputPath, zoomOutputPath]
   } catch (err) {
     throw new Error(`generate spectrals for "${file.relativePath}": ${String(err)}`)
