@@ -76,6 +76,9 @@ import {
   finishSubmit,
   patchSubmission,
   setSpectralBbcode,
+  setScansBbcode,
+  addScanPaths,
+  removeScanPath,
   searchTrackerGroups,
   fetchTorrentGroupDetail,
   resolveTorrentIdToGroupId,
@@ -91,6 +94,7 @@ import {
 import { runSeed, seedFormatsFromUpload } from '@main/services/seedService'
 import { planSubmissions, runSubmissions } from '@main/services/uploadSubmit'
 import { hostSpectralsForUpload } from '@main/core/tools/upload/spectralHosting'
+import { hostScansForUpload } from '@main/core/tools/upload/scanHosting'
 import {
   pendingUploadTrackerIds,
   validateTrackerHealth,
@@ -593,18 +597,33 @@ export class UploadSession {
     }
     if (hosted.error) return hosted.error
 
-    if ((this.state.upload.spectralBbcode ?? '') !== '') return null
+    // Spectrals: host once; a retry that already has them skips the re-upload.
+    if ((this.state.upload.spectralBbcode ?? '') === '') {
+      const spectrals = await hostSpectralsForUpload(
+        cfg,
+        this.state.draft.workspacePath,
+        this.state.draft.spectralIds,
+        task.signal
+      )
+      if (!task.fresh()) return null
+      if (spectrals.error) return spectrals.error
+      this.apply(setSpectralBbcode(this.state, spectrals.bbcode))
+    }
 
-    const spectrals = await hostSpectralsForUpload(
-      cfg,
-      this.state.draft.workspacePath,
-      this.state.draft.spectralIds,
-      task.signal
-    )
-    if (!task.fresh()) return null
-    if (spectrals.error) return spectrals.error
+    // CD scans: same deferred-hosting model, from the `scans/` folder and any
+    // the user added by hand. No scans is fine — the block just disappears.
+    if (this.state.draft.sourceMedia === 'CD' && (this.state.upload.scanBbcode ?? '') === '') {
+      const scans = await hostScansForUpload(
+        cfg,
+        this.state.draft.sourcePath,
+        this.state.draft.scanPaths,
+        task.signal
+      )
+      if (!task.fresh()) return null
+      if (scans.error) return scans.error
+      this.apply(setScansBbcode(this.state, scans.bbcode))
+    }
 
-    this.apply(setSpectralBbcode(this.state, spectrals.bbcode))
     return null
   }
 
@@ -1088,6 +1107,14 @@ export class UploadSession {
 
   setSpectralIds(ids: number[]): void {
     this.apply(setSpectralIds(this.state, ids))
+  }
+
+  addScanFiles(paths: string[]): void {
+    this.apply(addScanPaths(this.state, paths))
+  }
+
+  removeScanFile(path: string): void {
+    this.apply(removeScanPath(this.state, path))
   }
 
   /**

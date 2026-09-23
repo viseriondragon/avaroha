@@ -2,7 +2,7 @@ export const WORKFLOW_STEPS = [
   { id: 'file-checks', title: 'File Checks', body: '' },
   {
     id: 'spectrals',
-    title: 'Spectrals',
+    title: 'Spectrals/Scans',
     body: 'Review generated spectrals and decide whether the upload should be reported as lossy master.'
   },
   { id: 'metadata', title: 'Metadata', body: '' },

@@ -69,6 +69,8 @@ export interface IpcInvokeMap {
   'upload:revertFiles': { args: []; result: { ok: true } | { ok: false; error: string } }
   'upload:setTagsCursor': { args: [number]; result: void }
   'upload:setSpectralIds': { args: [number[]]; result: void }
+  'upload:addScanFiles': { args: [string[]]; result: void }
+  'upload:removeScanFile': { args: [string]; result: void }
   'upload:regenerateSpectrals': { args: []; result: void }
   'upload:refreshFileChecks': { args: []; result: void }
   'upload:resolveStructureItems': {
@@ -260,6 +262,8 @@ export const IPC_ARGUMENT_SCHEMAS: {
   'upload:revertFiles': noArgs,
   'upload:setTagsCursor': z.tuple([z.number().int().min(0)]),
   'upload:setSpectralIds': z.tuple([z.array(z.number().int().positive())]),
+  'upload:addScanFiles': z.tuple([z.array(z.string())]),
+  'upload:removeScanFile': z.tuple([z.string()]),
   'upload:regenerateSpectrals': noArgs,
   'upload:refreshFileChecks': noArgs,
   'upload:resolveStructureItems': z.tuple([

@@ -44,7 +44,8 @@ function emptyDraft(): Draft {
     lossyMaster: false,
     lossyComment: '',
     spectralIds: [],
-    spectralIdsAuto: true
+    spectralIdsAuto: true,
+    scanPaths: []
   }
 }
 
@@ -184,6 +185,21 @@ export function setDefaultSpectralIds(s: State, ids: number[]): State {
     ...s,
     draft: { ...s.draft, spectralIds: sortedIds(ids) }
   }
+}
+
+/** Add hand-picked scan image paths to the draft, deduped and order-preserving. */
+export function addScanPaths(s: State, paths: string[]): State {
+  if (s.draft.sourcePath === '') return s
+  const seen = new Set(s.draft.scanPaths)
+  const added = paths.map((p) => p.trim()).filter((p) => p !== '' && !seen.has(p))
+  if (added.length === 0) return s
+  return { ...s, draft: { ...s.draft, scanPaths: [...s.draft.scanPaths, ...added] } }
+}
+
+/** Remove one hand-picked scan image path from the draft. */
+export function removeScanPath(s: State, path: string): State {
+  if (!s.draft.scanPaths.includes(path)) return s
+  return { ...s, draft: { ...s.draft, scanPaths: s.draft.scanPaths.filter((p) => p !== path) } }
 }
 
 function sortedIds(ids: number[]): number[] {

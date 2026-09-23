@@ -9,6 +9,7 @@ import type {
   UploadTrackerId
 } from '@shared/types'
 import { substituteSpectralBbcode } from '@main/core/tools/upload/descriptions'
+import { substituteScansBbcode } from '@shared/upload/scans'
 import {
   copyDerivedUploadFields,
   DERIVED_UPLOAD_FIELD_KEYS,
@@ -184,6 +185,7 @@ export function mergeConcurrentUploadReport(
     'groupSearch',
     'submissions',
     'spectralBbcode',
+    'scanBbcode',
     'error'
   ] as const satisfies readonly (keyof UploadSnapshot)[]
 
@@ -433,6 +435,20 @@ export function setSpectralBbcode(s: State, bbcode: string): State {
       formats: (s.upload.formats ?? []).map((format) => ({
         ...format,
         releaseDesc: substituteSpectralBbcode(format.releaseDesc, bbcode)
+      }))
+    }
+  }
+}
+
+export function setScansBbcode(s: State, bbcode: string): State {
+  return {
+    ...s,
+    upload: {
+      ...s.upload,
+      scanBbcode: bbcode,
+      formats: (s.upload.formats ?? []).map((format) => ({
+        ...format,
+        releaseDesc: substituteScansBbcode(format.releaseDesc, bbcode)
       }))
     }
   }

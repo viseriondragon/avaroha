@@ -23,7 +23,8 @@ function baseState(overrides: Partial<UploadFlowStateJSON> = {}): UploadFlowStat
       lossyMaster: false,
       lossyComment: '',
       spectralIds: [],
-      spectralIdsAuto: true
+      spectralIdsAuto: true,
+      scanPaths: []
     },
     background: { sourcePath: '', sourceMedia: '', tasks: [] },
     metadata: {},
@@ -64,7 +65,8 @@ describe('highestReachableStep', () => {
             lossyMaster: false,
             lossyComment: '',
             spectralIds: [],
-            spectralIdsAuto: true
+            spectralIdsAuto: true,
+            scanPaths: []
           }
         })
       )
@@ -83,7 +85,8 @@ describe('highestReachableStep', () => {
             lossyMaster: false,
             lossyComment: '',
             spectralIds: [],
-            spectralIdsAuto: true
+            spectralIdsAuto: true,
+            scanPaths: []
           },
           background: {
             sourcePath: '/a',
@@ -117,7 +120,8 @@ describe('highestReachableStep', () => {
         lossyMaster: false,
         lossyComment: '',
         spectralIds: [],
-        spectralIdsAuto: true
+        spectralIdsAuto: true,
+        scanPaths: []
       },
       fileChecks: {
         ...baseState().fileChecks,
@@ -144,7 +148,8 @@ describe('highestReachableStep', () => {
       lossyMaster: false,
       lossyComment: '',
       spectralIds: [],
-      spectralIdsAuto: true
+      spectralIdsAuto: true,
+      scanPaths: []
     }
     const state = baseState({
       draft,
@@ -189,7 +194,8 @@ describe('highestReachableStep', () => {
       lossyMaster: false,
       lossyComment: '',
       spectralIds: [],
-      spectralIdsAuto: true
+      spectralIdsAuto: true,
+      scanPaths: []
     }
     const withTranscodeDone = baseState({
       draft,
@@ -220,7 +226,8 @@ describe('highestReachableStep', () => {
       lossyMaster: false,
       lossyComment: '',
       spectralIds: [],
-      spectralIdsAuto: true
+      spectralIdsAuto: true,
+      scanPaths: []
     }
     const metadata = { selected: { url: 'https://example.test/release' } }
     expect(
@@ -290,7 +297,8 @@ describe('stepHasError', () => {
       lossyMaster: true,
       lossyComment: '',
       spectralIds: [] as number[],
-      spectralIdsAuto: false
+      spectralIdsAuto: false,
+      scanPaths: []
     }
     const blocked = baseState({
       currentStep: 1,
@@ -336,7 +344,8 @@ describe('canNavigateToStep', () => {
         lossyMaster: false,
         lossyComment: '',
         spectralIds: [],
-        spectralIdsAuto: true
+        spectralIdsAuto: true,
+        scanPaths: []
       }
     })
     expect(canNavigateToStep(0, state)).toBe(true)
@@ -354,7 +363,8 @@ describe('canNavigateToStep', () => {
         lossyMaster: false,
         lossyComment: '',
         spectralIds: [],
-        spectralIdsAuto: true
+        spectralIdsAuto: true,
+        scanPaths: []
       }
     })
     expect(canNavigateToStep(1, state)).toBe(true)
@@ -372,7 +382,8 @@ describe('canNavigateToStep', () => {
         lossyMaster: false,
         lossyComment: '',
         spectralIds: [],
-        spectralIdsAuto: true
+        spectralIdsAuto: true,
+        scanPaths: []
       },
       transcode: { phase: 'done' },
       upload: { phase: 'ready' }
@@ -393,7 +404,8 @@ describe('canNavigateToStep', () => {
         lossyMaster: false,
         lossyComment: '',
         spectralIds: [],
-        spectralIdsAuto: true
+        spectralIdsAuto: true,
+        scanPaths: []
       }
     })
 
@@ -416,7 +428,8 @@ describe('canNavigateToStep', () => {
       lossyMaster: false,
       lossyComment: '',
       spectralIds: [],
-      spectralIdsAuto: true
+      spectralIdsAuto: true,
+      scanPaths: []
     }
     const state = baseState({
       currentStep: 3,

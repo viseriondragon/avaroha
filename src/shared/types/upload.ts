@@ -108,6 +108,8 @@ export interface Draft {
   spectralIds: number[]
   /** False once the user has picked by hand, so settings stop overwriting them. */
   spectralIdsAuto: boolean
+  /** CD only: absolute paths of scan images the user added by hand, on top of any `scans/` folder. */
+  scanPaths: string[]
 }
 
 export type BackgroundTaskID =
@@ -607,6 +609,10 @@ export interface UploadSnapshot {
   submissions?: UploadSubmission[]
   /** Hosted spectrals, substituted into the source format's release description. */
   spectralBbcode?: string
+  /** Hosted CD scans, substituted into the source format's release description. */
+  scanBbcode?: string
+  /** CD only: how many scan images will be hosted (scans/ folder + manual), for the preview. */
+  scanCount?: number
   seededFrom?: string
   error?: string
 }
@@ -621,6 +627,7 @@ export interface UploadFlowSnapshot {
   lossyComment?: string
   spectralIds?: number[]
   spectralIdsAuto?: boolean
+  scanPaths?: string[]
   tasks?: Partial<Record<BackgroundTaskID, TaskSnapshot>>
   metadata?: MetadataSearchSnapshot
   tags?: TagsSnapshot

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { listDescriptionTemplateIds } from '@shared/upload/templates'
+import { SCANS_PLACEHOLDER } from '@shared/upload/scans'
 import {
   SPECTRAL_PLACEHOLDER,
   SOURCE_TORRENT_PLACEHOLDER,
@@ -249,6 +250,14 @@ describe('generateReleaseDescription', () => {
     )
     expect(desc).toContain('[hr] [img]https://i.ibb.co/xKhqGPv3/avaroha-logo.png[/img]')
     expect(desc).toContain('[url=https://github.com/viseriondragon/avaroha] Avaroha [/url]')
+  })
+
+  it('appends the scans placeholder only for CD (includeScans)', () => {
+    const cd = generateReleaseDescription({ bitDepth: 16, sampleRate: 44100, includeScans: true })
+    expect(cd.endsWith(`\n\n${SCANS_PLACEHOLDER}`)).toBe(true)
+
+    const web = generateReleaseDescription({ bitDepth: 16, sampleRate: 44100 })
+    expect(web).not.toContain(SCANS_PLACEHOLDER)
   })
 
   it('adds only a short lossy notice when flagged', () => {

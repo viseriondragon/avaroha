@@ -15,9 +15,11 @@ import {
   resumeSubmit,
   setGroupSearch,
   setSpectralBbcode,
+  setScansBbcode,
   updateUploadReport
 } from '../upload'
 import { SPECTRAL_PLACEHOLDER, SOURCE_TORRENT_PLACEHOLDER } from '@main/core/tools/upload/descriptions'
+import { SCANS_PLACEHOLDER } from '@shared/upload/scans'
 import type { UploadFormatPayload, UploadSubmission } from '@shared/types'
 import { emptyGroupSearch } from '../groupSearch'
 import { newState, setLossyComment } from '../state'
@@ -172,6 +174,39 @@ describe('setSpectralBbcode', () => {
     })
     state = setSpectralBbcode(state, '')
     expect(state.upload.formats![0]!.releaseDesc).toBe('rest')
+  })
+})
+
+describe('setScansBbcode', () => {
+  const format = (id: string, releaseDesc: string): UploadFormatPayload => ({
+    id,
+    label: id,
+    folderPath: '/w',
+    format: 'FLAC',
+    bitrate: 'Lossless',
+    otherBitrate: '',
+    vbr: false,
+    releaseDesc,
+    logfileNames: []
+  })
+
+  it('substitutes the hosted scans block into the release description', () => {
+    let state = updateUploadReport(newState(), {
+      formats: [format('source', `[hr] footer\n\n${SCANS_PLACEHOLDER}`)]
+    })
+    const block = 'Scans [hide=-][align=center]\n[img]https://i/a.jpg[/img]\n[/align][/hide]'
+    state = setScansBbcode(state, block)
+
+    expect(state.upload.formats![0]!.releaseDesc).toBe(`[hr] footer\n\n${block}`)
+    expect(state.upload.scanBbcode).toBe(block)
+  })
+
+  it('drops the placeholder when there are no scans', () => {
+    let state = updateUploadReport(newState(), {
+      formats: [format('source', `[hr] footer\n\n${SCANS_PLACEHOLDER}`)]
+    })
+    state = setScansBbcode(state, '')
+    expect(state.upload.formats![0]!.releaseDesc).toBe('[hr] footer')
   })
 })
 

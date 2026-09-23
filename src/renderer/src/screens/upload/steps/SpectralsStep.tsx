@@ -41,7 +41,7 @@ export function SpectralsStep(props: {
   }
 
   return (
-    <Section title="Spectrals" description="Review spectrals before continuing.">
+    <Section title="Spectrals/Scans" description="Review spectrals before continuing.">
       <Show when={task()}>
         {(t) => (
           <div class="spectrals-status">
@@ -157,6 +157,65 @@ export function SpectralsStep(props: {
           </For>
         </Show>
       </div>
+
+      <Show when={props.state.draft.sourceMedia === 'CD'}>
+        <ScansSection paths={props.state.draft.scanPaths} />
+      </Show>
     </Section>
+  )
+}
+
+function ScansSection(props: { paths: string[] }) {
+  const baseName = (path: string): string => path.split(/[\\/]/).pop() ?? path
+  const addFiles = (list: FileList | null): void => {
+    if (!list) return
+    const paths = Array.from(list)
+      .map((file) => window.avaroha.files.getPathForFile(file))
+      .filter((path) => path !== '')
+    if (paths.length > 0) void window.avaroha.upload.addScanFiles(paths)
+  }
+
+  return (
+    <div class="spectrals-scans">
+      <div class="spectrals-select-title">CD scans</div>
+      <div class="file-checks-sub">
+        Scan images are hosted and added to the release description at submit. Any images in a{' '}
+        <span class="mono">scans</span> folder in your release are included automatically — add more
+        here if you like.
+      </div>
+      <label class="scan-add-button">
+        <input
+          type="file"
+          accept="image/*"
+          multiple
+          style={{ display: 'none' }}
+          onChange={(event) => {
+            addFiles(event.currentTarget.files)
+            event.currentTarget.value = ''
+          }}
+        />
+        <Icon name="plus" size={14} /> Add scans
+      </label>
+      <Show when={props.paths.length > 0}>
+        <ul class="scan-list">
+          <For each={props.paths}>
+            {(path) => (
+              <li class="scan-list-item">
+                <Icon name="image" size={14} />
+                <span class="mono scan-name">{baseName(path)}</span>
+                <button
+                  type="button"
+                  class="scan-remove"
+                  aria-label={`Remove ${baseName(path)}`}
+                  onClick={() => void window.avaroha.upload.removeScanFile(path)}
+                >
+                  <Icon name="x" size={12} />
+                </button>
+              </li>
+            )}
+          </For>
+        </ul>
+      </Show>
+    </div>
   )
 }

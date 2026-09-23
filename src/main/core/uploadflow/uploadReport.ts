@@ -28,6 +28,7 @@ import {
   generateTranscodeDescription
 } from '@main/core/tools/transcode'
 import { coverFingerprint, downloadCoverIfNonexistent } from '@main/core/tools/upload/cover'
+import { listScanImages } from '@main/core/tools/upload/scanFiles'
 import { uploadImageToHost } from '@main/core/tools/imagehosts/upload'
 import { isCoverImageHostId, isValidCoverImageHost } from '@shared/config/imageHosts'
 import { trackerEncoding } from '@shared/upload/encodings'
@@ -121,7 +122,8 @@ export async function buildUploadSnapshot(
     lossyMaster: s.draft.lossyMaster,
     sourceUrl,
     metadataUrls: proposed.urls,
-    tracks: hybrid ? trackInputs : undefined
+    tracks: hybrid ? trackInputs : undefined,
+    includeScans: s.draft.sourceMedia === 'CD'
   })
 
   const logfileNames =
@@ -193,6 +195,13 @@ export async function buildUploadSnapshot(
   const sizedFormats = await sizeFormats(formats)
   const derivedFromTags = derivedUploadFieldsFromTags(proposed, cfg.workflow)
 
+  // CD scans are hosted at submit, but the count is known now — the preview uses
+  // it to decide whether to show the "Scans" placeholder.
+  const scanCount =
+    s.draft.sourceMedia === 'CD'
+      ? (await listScanImages(s.draft.sourcePath, s.draft.scanPaths)).length
+      : 0
+
   return {
     phase: 'ready',
     selectedTrackerIds: trackerIds,
@@ -207,6 +216,7 @@ export async function buildUploadSnapshot(
     coverPath: cover.coverPath,
     coverFingerprint: cover.coverFingerprint,
     hostedCoverImages: {},
+    scanCount,
     albumDesc,
     groupIds: emptyGroupIds(),
     formats: sizedFormats,

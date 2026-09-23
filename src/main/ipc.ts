@@ -73,6 +73,8 @@ export function registerIpc(deps: IpcDeps): void {
   handle('upload:revertFiles', () => upload.revertFiles())
   handle('upload:setTagsCursor', (cursor) => upload.setTagsCursor(cursor))
   handle('upload:setSpectralIds', (ids) => upload.setSpectralIds(ids))
+  handle('upload:addScanFiles', (paths) => upload.addScanFiles(paths))
+  handle('upload:removeScanFile', (path) => upload.removeScanFile(path))
   handle('upload:regenerateSpectrals', () => upload.regenerateSpectrals())
   handle('upload:refreshFileChecks', () => upload.refreshFileChecks())
   handle('upload:resolveStructureItems', (ids, action) => upload.resolveStructureItems(ids, action))

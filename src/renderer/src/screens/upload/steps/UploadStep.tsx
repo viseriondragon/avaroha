@@ -42,6 +42,7 @@ import {
   importanceToArtistRole
 } from '@shared/upload/artists'
 import { SPECTRAL_PLACEHOLDER, spectralDescriptionPreview } from '@shared/upload/spectralDescription'
+import { scansDescriptionPreview } from '@shared/upload/scans'
 import {
   effectiveReleaseType,
   isOrpheusSplitEligible,
@@ -793,9 +794,12 @@ export function UploadStep(props: {
                   label="Release description"
                   previewReady={previewReady()}
                   value={format().releaseDesc}
-                  previewValue={spectralDescriptionPreview(
-                    format().releaseDesc,
-                    props.state.draft.spectralIds
+                  previewValue={scansDescriptionPreview(
+                    spectralDescriptionPreview(
+                      format().releaseDesc,
+                      props.state.draft.spectralIds
+                    ),
+                    (props.state.upload.scanCount ?? 0) > 0
                   )}
                   rows={8}
                   onChange={(releaseDesc) => updateFormat(index, { releaseDesc })}

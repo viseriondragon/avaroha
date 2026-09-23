@@ -6,6 +6,7 @@ import { getDescriptionTemplate } from '@shared/upload/templates'
 import { renderTemplate, type TemplateContext } from '@shared/upload/templateRender'
 import { SPECTRAL_PLACEHOLDER } from '@shared/upload/spectralDescription'
 import { avarohaCreditLine } from './branding'
+import { SCANS_PLACEHOLDER } from '@shared/upload/scans'
 
 export { SPECTRAL_PLACEHOLDER, substituteSpectralBbcode } from '@shared/upload/spectralDescription'
 
@@ -42,6 +43,8 @@ export interface ReleaseDescInput {
   metadataUrls?: string[]
   tracks?: TrackDescInput[]
   includeTracklist?: boolean
+  /** CD only: append the scans placeholder, hosted and filled in at submit. */
+  includeScans?: boolean
 }
 
 const KNOWN_PROVIDERS: Array<{ name: string; match: RegExp }> = [
@@ -297,5 +300,10 @@ export function generateReleaseDescription(input: ReleaseDescInput): string {
   }
 
   description += `[hr] ${avarohaCreditLine()}`
+
+  // CD scans go last, after the footer, hosted and filled in at submit.
+  if (input.includeScans) {
+    description += `\n\n${SCANS_PLACEHOLDER}`
+  }
   return description
 }
