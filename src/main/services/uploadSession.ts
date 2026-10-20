@@ -138,7 +138,7 @@ import { createEnabledTrackers } from '@main/core/tools/trackers'
 import { extractAlbumReleaseWithEmbeddedCoverArt } from '@main/core/tags/extract'
 import { discoverFLACFiles } from '@main/core/tools/flacFiles'
 import { enumerateReleasePaths } from '@main/core/tools/releaseFiles'
-import { buildFilesRenamePlan, renderReleaseFolderName } from '@shared/upload/naming'
+import { buildFilesRenamePlan, retargetReleaseFolderName } from '@shared/upload/naming'
 import { METADATA_PROVIDER_MANUAL } from '@shared/types/upload'
 import { isNamedMainArtist } from '@shared/upload/artists'
 import { TaskScope, isAbortError, type TaskHandle } from '@main/services/taskSlot'
@@ -1545,24 +1545,38 @@ export class UploadSession {
    * blank in the folder name.
    */
   /**
-   * The folder name for a transcoded output, rendered from the same template and
-   * release as the source folder but with the target's format and quality — so a
-   * 16-bit downconvert reads `16Bit-48-kHz` and an MP3 reads `[MP3] {…, 320, …}`
-   * instead of inheriting the 24-bit source's brackets.
+   * The folder name for a transcoded output. It takes the source folder's actual
+   * name — including a name the user shortened or overrode to fit the path limit
+   * — and swaps only the target's format and quality tokens, so a 16-bit
+   * downconvert reads `16Bit-48-kHz` and an MP3 reads `[MP3] {…, 320, …}`. It
+   * must not re-render from the template, or a trimmed source name would re-grow
+   * and push the transcode back over the 180-character path limit the user
+   * already cleared for the source.
    */
-  private transcodeTargetFolderName(option: TranscodeOption): string {
-    const base = {
+  private transcodeTargetFolderName(option: TranscodeOption, inspection: TranscodeInspection): string {
+    const workspacePath = this.state.draft.workspacePath
+    if (!workspacePath) return option.outputFolderName
+    // Read the source's format and rate from the inspection being named, not
+    // from state — this runs before that inspection is stored, so state still
+    // holds the previous (or no) inspection and would leave the swap a no-op.
+    const source = {
       release: this.state.tags.proposed ?? this.state.tags.current ?? {},
       naming: this.deps.getConfig().naming,
       sourceMedia: this.state.draft.sourceMedia,
-      provider: this.state.draft.provider
+      provider: this.state.draft.provider,
+      encoding: inspection.encoding,
+      sampleRate: inspection.sampleRate
     }
+    const sourceFolderName = basename(workspacePath)
     if (option.action === 'transcode' && option.bitrate) {
-      return renderReleaseFolderName({ ...base, mp3Bitrate: option.bitrate })
+      return retargetReleaseFolderName(sourceFolderName, source, {
+        ...source,
+        mp3Bitrate: option.bitrate
+      })
     }
     if (option.action === 'downconvert' && option.targetBitDepth) {
-      return renderReleaseFolderName({
-        ...base,
+      return retargetReleaseFolderName(sourceFolderName, source, {
+        ...source,
         bitDepth: option.targetBitDepth,
         sampleRate: option.targetSampleRate ?? undefined
       })
@@ -1575,7 +1589,7 @@ export class UploadSession {
       ...inspection,
       options: inspection.options.map((option) => ({
         ...option,
-        outputFolderName: this.transcodeTargetFolderName(option)
+        outputFolderName: this.transcodeTargetFolderName(option, inspection)
       }))
     }
   }

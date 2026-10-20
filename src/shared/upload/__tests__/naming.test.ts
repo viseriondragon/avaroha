@@ -4,6 +4,7 @@ import {
   isMultiDisc,
   nextRenameFlagsForPathLimits,
   renderReleaseFolderName,
+  retargetReleaseFolderName,
   validateReleaseFolderTemplate,
   validateTrackFileTemplate
 } from '../naming'
@@ -724,6 +725,39 @@ describe('DG provider / bit-depth / sample-rate folder tokens', () => {
   it('renders an empty provider when none was chosen', () => {
     expect(folderName('{provider}', {})).toBe('')
   })
+
+  const DG_TEMPLATE =
+    '{artists} - {title} ({year}) [{format}] {{{label}, {provider}, {bitDepthRate}, {source}}}'
+
+  it('collapses the gaps when optional brace fields are empty', () => {
+    // No provider chosen and the rate not yet known: no "{Zee Music, , , WEB}".
+    expect(folderName(DG_TEMPLATE, {})).toBe(
+      'Various Artists - Laila Majnu (2018) [FLAC] {Zee Music, WEB}'
+    )
+    // Only the provider is missing: a single gap closes, the rate stays.
+    expect(folderName(DG_TEMPLATE, { encoding: '24bit Lossless', sampleRate: 96000 })).toBe(
+      'Various Artists - Laila Majnu (2018) [FLAC] {Zee Music, 24Bit-96-kHz, WEB}'
+    )
+  })
+
+  it('keeps every present field, including rate tokens that contain dashes', () => {
+    expect(
+      folderName(DG_TEMPLATE, { provider: 'Apple Music', encoding: 'Lossless', sampleRate: 44100 })
+    ).toBe('Various Artists - Laila Majnu (2018) [FLAC] {Zee Music, Apple Music, 16Bit-44.1-kHz, WEB}')
+  })
+
+  it('keeps a brace field whose own value contains a comma while closing empty ones', () => {
+    expect(
+      renderReleaseFolderName({
+        release: { artists: [{ name: 'Various Artists' }], title: 'OST', groupYear: '2020', label: 'Zee Music, Ltd.' },
+        naming: { ...naming, releaseFolderTemplate: DG_TEMPLATE },
+        sourceMedia: 'WEB',
+        encoding: 'Lossless',
+        sampleRate: 44100
+        // provider omitted -> the middle gap closes, "Zee Music, Ltd." stays intact
+      })
+    ).toBe('Various Artists - OST (2020) [FLAC] {Zee Music, Ltd., 16Bit-44.1-kHz, WEB}')
+  })
 })
 
 describe('renderReleaseFolderName for source and transcode targets', () => {
@@ -759,6 +793,60 @@ describe('renderReleaseFolderName for source and transcode targets', () => {
     )
     expect(renderReleaseFolderName({ ...base, mp3Bitrate: 'V0' })).toBe(
       'Amitabh Bhattacharya & Pritam - Brahmastra (2022) [MP3] {Sony Music, Qobuz, V0, WEB}'
+    )
+  })
+})
+
+describe('retargetReleaseFolderName', () => {
+  const template =
+    '{artists} - {title} ({year}) [{format}] {{{label}, {provider}, {bitDepthRate}, {source}}}'
+  const source = {
+    release: { artists: [{ name: 'Amitabh Bhattacharya & Pritam' }], title: 'Brahmastra', groupYear: '2022', label: 'Sony Music' },
+    naming: { ...naming, releaseFolderTemplate: template },
+    sourceMedia: 'WEB' as const,
+    provider: 'Qobuz',
+    encoding: '24bit Lossless' as const,
+    sampleRate: 96000
+  }
+  const sourceName = renderReleaseFolderName(source)
+
+  it('matches a fresh template render for a template-named source', () => {
+    // Retargeting the source name and rendering the target from scratch agree,
+    // so the normal (full-template) workflow is unchanged.
+    expect(retargetReleaseFolderName(sourceName, source, { ...source, bitDepth: 16, sampleRate: 48000 })).toBe(
+      renderReleaseFolderName({ ...source, bitDepth: 16, sampleRate: 48000 })
+    )
+    expect(retargetReleaseFolderName(sourceName, source, { ...source, mp3Bitrate: '320' })).toBe(
+      renderReleaseFolderName({ ...source, mp3Bitrate: '320' })
+    )
+  })
+
+  it('keeps a shortened source name shortened instead of re-inflating it', () => {
+    // The user trimmed the folder to fit the 180-char path limit; the transcode
+    // must stay just as short, only swapping the quality/format token.
+    const trimmed = 'VA - Brahmastra (2022) [FLAC] {24Bit-96-kHz}'
+    expect(retargetReleaseFolderName(trimmed, source, { ...source, bitDepth: 16, sampleRate: 48000 })).toBe(
+      'VA - Brahmastra (2022) [FLAC] {16Bit-48-kHz}'
+    )
+    expect(retargetReleaseFolderName(trimmed, source, { ...source, mp3Bitrate: '320' })).toBe(
+      'VA - Brahmastra (2022) [MP3] {320}'
+    )
+  })
+
+  it('leaves a custom name without the quality token untouched in length', () => {
+    // A rename-off / arbitrary name has no "24Bit-96-kHz" to swap: the 16-bit
+    // target stays identical (never grows), and MP3 only flips the format word.
+    const custom = 'VA - Brahmastra (2022) - WEB FLAC 24-96'
+    expect(retargetReleaseFolderName(custom, source, { ...source, bitDepth: 16, sampleRate: 48000 })).toBe(custom)
+    expect(retargetReleaseFolderName(custom, source, { ...source, mp3Bitrate: '320' })).toBe(
+      'VA - Brahmastra (2022) - WEB MP3 24-96'
+    )
+  })
+
+  it('does not disturb a year that happens to share digits with a token', () => {
+    const name = 'Album (2024) [FLAC] {Label, 24Bit-96-kHz, WEB}'
+    expect(retargetReleaseFolderName(name, source, { ...source, bitDepth: 16, sampleRate: 48000 })).toBe(
+      'Album (2024) [FLAC] {Label, 16Bit-48-kHz, WEB}'
     )
   })
 })

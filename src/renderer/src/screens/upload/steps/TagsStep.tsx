@@ -62,6 +62,8 @@ export function TagsStep(props: {
     naming: props.config.naming,
     sourceMedia: props.state.draft.sourceMedia,
     encoding: props.state.transcode.inspection?.encoding,
+    provider: props.state.draft.provider,
+    sampleRate: props.state.transcode.inspection?.sampleRate,
     writeTags: !keepExistingTags()
   }))
   const locked = (): boolean =>

@@ -196,6 +196,40 @@ export function renderReleaseFolderName(input: ReleaseFolderNameInput): string {
   return sanitize(renderTemplate(input.naming.releaseFolderTemplate, releaseFolderTokens(input)))
 }
 
+/**
+ * Re-point an existing release-folder name at a transcode target by swapping
+ * only the tokens whose value changes — the format word and the combined
+ * bit-depth/sample-rate token — in the folder name the release actually has.
+ *
+ * Unlike {@link renderReleaseFolderName}, this keeps whatever name the user
+ * ended up with, including a shortened or custom one, so a 16-bit or MP3
+ * transcode never re-inflates a name that was trimmed to fit the path limit —
+ * it only rewrites `24Bit-96-kHz` to `16Bit-48-kHz` / `320` and `FLAC` to
+ * `MP3`. For a name produced by the template this yields exactly the same
+ * result `renderReleaseFolderName` would for the target. Only the distinctive
+ * composite tokens are swapped (never a bare "24" or "96" that could collide
+ * with a year), and a token value that isn't present is left alone, so an
+ * arbitrary custom name degrades gracefully instead of growing.
+ */
+export function retargetReleaseFolderName(
+  sourceFolderName: string,
+  source: ReleaseFolderNameInput,
+  target: ReleaseFolderNameInput
+): string {
+  const from = releaseFolderTokens(source)
+  const to = releaseFolderTokens(target)
+  let value = sourceFolderName
+  for (const key of ['bitDepthRate', 'encoding', 'format'] as const) {
+    const before = from[key]
+    const after = to[key]
+    if (!before || before === after) continue
+    const index = value.indexOf(before)
+    if (index < 0) continue
+    value = `${value.slice(0, index)}${after}${value.slice(index + before.length)}`
+  }
+  return sanitize(value)
+}
+
 const PATH_LENGTH_LIMIT = 180
 
 export function buildFilesRenamePlan(input: FilesRenamePlanInput): FilesRenamePlan {
@@ -412,7 +446,7 @@ function renderTemplate(template: string, values: Record<string, string>): strin
   value = value.replace(/\([^()]*\)/g, (part) => hasUsefulText(part.slice(1, -1)) ? part : '')
   value = value.replace(/\[[^\[\]]*\]/g, (part) => hasUsefulText(part.slice(1, -1)) ? part : '')
   value = value.replace(/\{[^{}]*\}/g, (part) => {
-    const content = part.slice(1, -1).replace(/^[\s,;:/_-]+|[\s,;:/_-]+$/g, '')
+    const content = collapseSeparators(part.slice(1, -1))
     return hasUsefulText(content) ? `{${content}}` : ''
   })
   return value.replace(/\s+/g, ' ').replace(/^\s*[-–—]\s*|\s*[-–—]\s*$/g, '').trim()
@@ -420,6 +454,23 @@ function renderTemplate(template: string, values: Record<string, string>): strin
 
 function hasUsefulText(value: string): boolean {
   return value.replace(/[\s,;:/_-]+/g, '').length > 0
+}
+
+/**
+ * Collapse the separator runs an empty template field leaves behind inside a
+ * literal brace group, so `{Label, , , WEB}` becomes `{Label, WEB}` and
+ * `{, , WEB}` becomes `{WEB}`. Only a run that contains a comma or semicolon is
+ * collapsed (to a single ", "), and leftover separators are trimmed from the
+ * edges. Present fields are never merged — each keeps its own separator — and a
+ * value with internal separators (a label like "Zee Music, Ltd." or a token like
+ * "16Bit-44.1-kHz") survives intact, because its characters are never removed.
+ */
+function collapseSeparators(inner: string): string {
+  return inner
+    .replace(/[\s,;:/_-]*[,;][\s,;:/_-]*/g, ', ')
+    .replace(/^[\s,;:/_-]+|[\s,;:/_-]+$/g, '')
+    .replace(/\s{2,}/g, ' ')
+    .trim()
 }
 
 /** 24 for a 24-bit master, otherwise 16 (the FLAC/ALAC default). */
