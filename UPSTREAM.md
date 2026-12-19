@@ -68,6 +68,7 @@ Then install dependencies, run `bun run typecheck`, `bun run test` and `bun run 
 | File | Change | Why |
 |---|---|---|
 | `.github/workflows/ci.yml` | `LINT_FLOOR` and a `floor` helper in "Check commit messages" | Gravlax's pre-commitlint history and Avaroha 1.x commits would fail the lint |
+| `.gitignore` | Block at the end: `.env`, `.env.*`, `.avaroha-wordmark.html` | Local secrets and scratch files from Avaroha 1.x |
 
 ## Upstream work to watch
 

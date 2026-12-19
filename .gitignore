@@ -15,3 +15,9 @@ graphify-out
 .cursor
 plans
 .claude
+
+# Avaroha: local secrets and scratch files
+.env
+.env.*
+!.env.example
+.avaroha-wordmark.html
