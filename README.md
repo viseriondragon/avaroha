@@ -240,13 +240,14 @@ This repository targets **Node.js 24** for local development tools and CI.
 ```bash
 bun install
 bun run dev
+```
 
 ### Test
 
 Run the test suite and TypeScript checks with:
 
 ```bash
-bun test
+bun run test
 bun run typecheck
 ```
 
