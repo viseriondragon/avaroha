@@ -32,13 +32,17 @@ jobs:
           PR_HEAD: ${{ github.event.pull_request.head.sha }}
           PUSH_BEFORE: ${{ github.event.before }}
           PUSH_SHA: ${{ github.sha }}
+          # Avaroha: the gravlax adoption merge. Older commits (gravlax before
+          # commitlint, Avaroha 1.x) are never linted.
+          LINT_FLOOR: 9fa69af056f8a8f4babd18c655d02237c5a6bb7b
         run: |
+          floor() { if git merge-base --is-ancestor "$LINT_FLOOR" "$1"; then echo "$1"; else echo "$LINT_FLOOR"; fi; }
           if [ "$EVENT_NAME" = "pull_request" ]; then
-            bun run commitlint --from "$PR_BASE" --to "$PR_HEAD"
+            bun run commitlint --from "$(floor "$PR_BASE")" --to "$PR_HEAD"
           elif [ "$PUSH_BEFORE" = "0000000000000000000000000000000000000000" ] || ! git cat-file -e "${PUSH_BEFORE}^{commit}" 2>/dev/null; then
             git log -1 --pretty=%B "$PUSH_SHA" | bun run commitlint
           else
-            bun run commitlint --from "$PUSH_BEFORE" --to "$PUSH_SHA"
+            bun run commitlint --from "$(floor "$PUSH_BEFORE")" --to "$PUSH_SHA"
           fi
       - run: bun audit --audit-level=critical
       - run: bun run typecheck
