@@ -40,8 +40,20 @@ git merge upstream/main
 Then install dependencies, run `bun run typecheck`, `bun run test` and `bun run build`, push, and open a PR.
 
 - **Merge with a merge commit or a fast-forward, never squash or rebase.** Squashing cuts Gravlax's history out, and the next merge conflicts everywhere.
-- `package.json` `version`: always keep Avaroha's.
-- After merging, update "Last upstream merge" above.
+- Expected conflicts and how to settle them:
+  - `package.json` `version`, `release-please-config.json`: keep Avaroha's.
+  - `CHANGELOG.md`, `.release-please-manifest.json`: kept automatically (`merge=ours` in `.gitattributes`).
+  - Gravlax's default templates in `releaseDescription.ts`: keep the pointers to `avarohaTemplates.ts`, and port any change you want into that file.
+  - Footer tests and other files in the ledger below: keep Avaroha's change, take the rest of Gravlax's.
+- After merging, update "Last upstream merge" above and the ledger if a file changed hands.
+
+## Releases
+
+release-please runs on every push to `main` and opens a release pull request from the Conventional Commit messages. Merging it tags `vX.Y.Z`, builds the macOS, Windows and Linux installers into a draft release, and publishes it as "Avaroha vX.Y.Z" with the install notes on top.
+
+The repository needs **Settings → Actions → General → Workflow permissions → Read and write** and **Allow GitHub Actions to create and approve pull requests**.
+
+For the first release (2.0.0), `release-please-config.json` has `last-release-sha` (the adoption merge, so Gravlax's own history is left out of the changelog) and `release-as`. Remove both once 2.0.0 is published.
 
 ## Rules for Avaroha changes
 
@@ -119,6 +131,8 @@ Then install dependencies, run `bun run typecheck`, `bun run test` and `bun run 
 | `src/shared/config/imageHosts.ts` and callers (`src/main/core/config/{validate,fields}.ts`, `src/shared/upload/validation.ts`, `src/main/core/uploadflow/uploadReport.ts`, `src/renderer/src/screens/SettingsPanels.tsx`) | `enabledImageHostOptions` / `isValidCoverImageHost` take the tracker; the Redacted host is offered to RED only | Decision D3 |
 | `src/main/core/config/__tests__/config.test.ts`, `src/shared/config/__tests__/imageHosts.test.ts` | OPS and DG may not use the Redacted host | Decision D3 |
 | `README.md` | Avaroha's README | Avaroha's features and install |
+| `release-please-config.json`, `.release-please-manifest.json` | Avaroha's version line (1.1.1 → 2.0.0); no pre-1.0 bump flags | Avaroha's releases |
+| `.github/workflows/release.yml` | Publish step names the release "Avaroha vX.Y.Z" and prepends the install notes | Same release page as 1.x |
 | `assets/gravlax.gif` | Removed | Shows Gravlax branding |
 | Tests that pin the default templates: `src/shared/upload/__tests__/releaseDescription.test.ts`, `src/main/core/tools/{upload,transcode}/__tests__/descriptions.test.ts`, `src/main/core/uploadflow/__tests__/uploadReport.test.ts` | Combined "More info" line, hidden transcode source | Follow the Avaroha defaults |
 | `src/main/core/startup/tasks.ts` | `backup-pre-v2-config` task, first in the list | Runs before anything can rewrite the config |
