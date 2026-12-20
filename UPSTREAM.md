@@ -78,6 +78,7 @@ Then install dependencies, run `bun run typecheck`, `bun run test` and `bun run 
 | `src/shared/upload/scans.ts`, `src/main/core/uploadflow/scans.ts`, `src/main/core/tools/upload/{scanFiles,scanHosting}.ts`, `src/renderer/src/screens/upload/steps/ScansSection.tsx`, tests `src/shared/upload/__tests__/scans.test.ts`, `src/main/core/uploadflow/__tests__/scans.test.ts`, `src/main/core/tools/upload/__tests__/scanFiles.test.ts` | CD scans: a `scans` folder plus hand-picked images, hosted at submit into `{{ scans }}` |
 | `src/shared/upload/avarohaTemplates.ts` | Avaroha's default release and transcode templates |
 | `src/main/core/tools/upload/coverFingerprint.ts`, `src/main/core/uploadflow/__tests__/coverFingerprint.test.ts` | Size and modification time of the cover file |
+| Crosspost: `src/shared/types/crosspost.ts`, `src/shared/upload/crosspostReleaseTypes.ts`, `src/main/core/crosspost/{map,locate}.ts`, `src/main/services/crosspostService.ts`, `src/renderer/src/screens/crosspost/CrosspostScreen.tsx`, tests `src/main/core/crosspost/__tests__/{map,locate}.test.ts`, `src/shared/upload/__tests__/crosspostReleaseTypes.test.ts`, `src/main/services/__tests__/crosspostService.test.ts`, `src/main/core/tools/trackers/__tests__/downloadTorrent.test.ts` | Repost a release between trackers |
 | `NOTICE`, `CLAUDE.md` (`@AGENTS.md`), `.gitattributes` | Credit to Gravlax; Claude Code reads AGENTS.md; `merge=ours` for the changelog and release manifest |
 
 ## Gravlax files changed by Avaroha
@@ -110,6 +111,11 @@ Then install dependencies, run `bun run typecheck`, `bun run test` and `bun run 
 | `src/main/core/uploadflow/__tests__/{uploadReport,seedService}.test.ts` | `fingerprint` on hosted covers; destination-change cases | Follow the two fixes |
 | `src/main/services/uploadSessionSubmit.ts` | `hostScansForSubmit` runs before the spectral early return | Scans are hosted once, even on a spectral retry |
 | `src/renderer/src/screens/upload/steps/SpectralsStep.tsx` | Shows `ScansSection` for CDs; title "Spectrals/Scans" for CDs | CD scans |
+| `src/main/core/tools/trackers/gazelle.ts` | `torrent(id)` and `downloadTorrent(id)` (rate-limited, health-gated, rejects pages that are not torrents) | Crosspost reads and downloads the source torrent |
+| `src/main/services/seedService.ts` | `waitForTorrent` exported | Crosspost confirms qBittorrent took the torrent |
+| `src/shared/ipc.ts`, `src/main/ipc.ts`, `src/main/index.ts`, `src/preload/index.ts`, `src/shared/__tests__/ipc.test.ts` | `crosspost:preview` / `crosspost:submit` and the `CrosspostService` | Crosspost |
+| `src/renderer/src/App.tsx` | Crosspost screen and nav button | Crosspost |
+| `src/renderer/src/screens/upload/steps/UploadStep.tsx` | `BbcodeDescriptionField` exported | Reused by the Crosspost screen |
 | Tests that pin the default templates: `src/shared/upload/__tests__/releaseDescription.test.ts`, `src/main/core/tools/{upload,transcode}/__tests__/descriptions.test.ts`, `src/main/core/uploadflow/__tests__/uploadReport.test.ts` | Combined "More info" line, hidden transcode source | Follow the Avaroha defaults |
 | `src/main/core/startup/tasks.ts` | `backup-pre-v2-config` task, first in the list | Runs before anything can rewrite the config |
 | `src/main/core/appdata/workspace.ts`, `src/main/core/fileChecks/structure.ts` | `.avaroha-*` file names | See "Names kept" above |

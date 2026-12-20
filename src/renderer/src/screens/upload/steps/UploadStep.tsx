@@ -179,7 +179,7 @@ function uploadBlockedReason(
   return validateTrackerHealth(health?.rows, pendingUploadTrackerIds(state.upload))
 }
 
-function BbcodeDescriptionField(props: {
+export function BbcodeDescriptionField(props: {
   label: string
   description?: string
   value: string

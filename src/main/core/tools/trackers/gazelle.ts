@@ -380,6 +380,51 @@ export class GazelleClient {
     return this.apiCall('torrentgroup', { id: groupId }, signal)
   }
 
+  async torrent(torrentId: number, signal?: AbortSignal): Promise<unknown> {
+    return this.apiCall('torrent', { id: torrentId }, signal)
+  }
+
+  /** The .torrent file of one of this tracker's torrents, signed with the user's passkey. */
+  async downloadTorrent(torrentId: number, signal?: AbortSignal): Promise<Uint8Array> {
+    this.beforeRequest?.()
+    await this.ensureAuthenticated(signal)
+    const account = this.account
+    if (!account) throw new TrackerRequestError('not authenticated')
+    const url = this.buildRequestUrl(`${this.siteUrl}/torrents.php`, {
+      action: 'download',
+      id: String(torrentId),
+      authkey: account.authkey,
+      torrent_pass: account.passkey
+    })
+    await this.rateLimiter.acquire('session', signal)
+    this.beforeRequest?.()
+    const timeout = AbortSignal.timeout(this.timeoutMs)
+    let response: Response
+    try {
+      response = await fetch(url.toString(), {
+        headers: authHeaders({
+          apiKey: '',
+          sessionCookie: this.sessionCookie,
+          preferApiKey: false,
+          userAgent: this.userAgent
+        }),
+        signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
+        redirect: 'follow'
+      })
+    } catch (err) {
+      if (signal?.aborted) throw abortReason(signal)
+      throw new TrackerRequestError('torrent download failed', { cause: err instanceof Error ? err : undefined })
+    }
+    if (response.status === 429) this.throwRateLimited(response.headers)
+    if (!response.ok) throw new TrackerRequestError(`torrent download failed with status ${response.status}`)
+    const data = new Uint8Array(await response.arrayBuffer())
+    // A bencoded torrent is a dictionary; anything else is a login or error page.
+    if (data[0] !== 0x64) {
+      throw new TrackerRequestError('The tracker sent a page instead of a .torrent file. Check its login in Settings.')
+    }
+    return data
+  }
+
   async checkLog(input: LogcheckerInput, signal?: AbortSignal): Promise<LogcheckerResult> {
     const form = new FormData()
     if (input.log) {

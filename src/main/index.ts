@@ -4,6 +4,7 @@ import { extname, join, relative, isAbsolute } from 'node:path'
 import { themeBackground } from '@shared/theme'
 import { registerIpc } from './ipc'
 import { UploadSession } from './services/uploadSession'
+import { CrosspostService } from './services/crosspostService'
 import { ConfigService } from './services/configService'
 import { UploadStatsService } from './services/uploadStatsService'
 import { workspaceAvailable, workspaceRoot } from './core/appdata/workspace'
@@ -153,6 +154,10 @@ app.whenReady().then(async () => {
       await uploadStatsService.record(record)
     }
   })
+  const crosspostService = new CrosspostService({
+    getConfig: () => configService.get(),
+    openExternal: openExternalUrl
+  })
   const torrentExportService = new TorrentExportService({
     getUpload: () => uploadSession.getState().upload,
     pickSavePath: async (filename) => {
@@ -182,6 +187,7 @@ app.whenReady().then(async () => {
     configService,
     uploadStatsService,
     uploadSession,
+    crosspostService,
     toolResolver,
     send,
     saveTorrent: (submissionId) => torrentExportService.saveOne(submissionId),

@@ -384,7 +384,7 @@ function throwIfAborted(signal?: AbortSignal): void {
   if (signal?.aborted) throw new Error('Seed aborted')
 }
 
-async function waitForTorrent(
+export async function waitForTorrent(
   client: ReturnType<typeof createQBittorrentClient>,
   infoHash: string,
   signal?: AbortSignal

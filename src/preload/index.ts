@@ -144,6 +144,10 @@ const api = {
   updates: {
     check: () => invoke('updates:check')
   },
+  crosspost: {
+    preview: (...args: IpcInvokeArgs<'crosspost:preview'>) => invoke('crosspost:preview', ...args),
+    submit: (request: IpcInvokeArgs<'crosspost:submit'>[0]) => invoke('crosspost:submit', request)
+  },
   files: {
     getPathForFile: (file: File): string => webUtils.getPathForFile(file)
   },

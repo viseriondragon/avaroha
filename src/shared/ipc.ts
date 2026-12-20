@@ -17,6 +17,7 @@ import { SOURCE_MEDIA_OPTIONS } from './upload/sourceMedia'
 import type { UploadStats } from './types/stats'
 import type { CurrentDescriptionSamples } from './upload/releaseDescription'
 import type { UpdateCheckResult } from './types/update'
+import type { CrosspostPreview, CrosspostResult, CrosspostSubmitRequest } from './types/crosspost'
 import type {
   HealthResult,
   MetadataSelection,
@@ -153,6 +154,8 @@ export interface IpcInvokeMap {
   'diagnostics:report': { args: []; result: string }
   'diagnostics:revealLogs': { args: []; result: void }
   'updates:check': { args: []; result: UpdateCheckResult }
+  'crosspost:preview': { args: [UploadTrackerId, UploadTrackerId, string]; result: CrosspostPreview }
+  'crosspost:submit': { args: [CrosspostSubmitRequest]; result: CrosspostResult }
 }
 
 export interface IpcEventMap {
@@ -367,7 +370,18 @@ export const IPC_ARGUMENT_SCHEMAS: {
   'health:refresh': optionalOneArgument(z.enum(['startup', 'settings-save', 'manual'])),
   'diagnostics:report': noArgs,
   'diagnostics:revealLogs': noArgs,
-  'updates:check': noArgs
+  'updates:check': noArgs,
+  'crosspost:preview': z.tuple([trackerID, trackerID, z.string().min(1).max(2000)]),
+  'crosspost:submit': z.tuple([z.object({
+    sourceTrackerId: trackerID,
+    targetTrackerId: trackerID,
+    sourceTorrentId: z.number().int().positive(),
+    releaseTypeId: z.number().int().positive(),
+    releaseDescription: z.string().max(100_000),
+    groupId: z.number().int().positive().nullable(),
+    rehostCover: z.boolean(),
+    addToClient: z.boolean()
+  })])
 }
 
 export function parseIpcArguments<C extends IpcInvokeChannel>(

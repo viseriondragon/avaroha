@@ -4,6 +4,7 @@ import { parseIpcArguments } from '@shared/ipc'
 import type { ConfigService } from './services/configService'
 import type { UploadSession } from './services/uploadSession'
 import type { UploadStatsService } from './services/uploadStatsService'
+import type { CrosspostService } from './services/crosspostService'
 import { runHealthcheck } from './services/healthcheck'
 import type { ToolResolver } from './core/tools/binaries'
 import { testTrackerConnection } from './core/tools/trackers/health'
@@ -17,6 +18,7 @@ export interface IpcDeps {
   configService: ConfigService
   uploadStatsService: UploadStatsService
   uploadSession: UploadSession
+  crosspostService: CrosspostService
   toolResolver: ToolResolver
   saveTorrent: (submissionId: string) => Promise<IpcInvokeResult<'upload:saveTorrent'>>
   saveTorrents: () => Promise<IpcInvokeResult<'upload:saveTorrents'>>
@@ -138,4 +140,6 @@ export function registerIpc(deps: IpcDeps): void {
   handle('diagnostics:report', () => deps.diagnosticReport())
   handle('diagnostics:revealLogs', () => deps.revealDiagnosticLog())
   handle('updates:check', () => deps.checkForUpdates())
+  handle('crosspost:preview', (source, target, input) => deps.crosspostService.preview(source, target, input))
+  handle('crosspost:submit', (request) => deps.crosspostService.submit(request))
 }

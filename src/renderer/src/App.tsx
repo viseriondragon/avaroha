@@ -21,6 +21,7 @@ import { UploadScreen } from './screens/upload/UploadScreen'
 import { UploadStartMenu, UploadedSummary } from './screens/upload/UploadStartMenu'
 import { SettingsScreen } from './screens/SettingsScreen'
 import { HealthcheckScreen } from './screens/HealthcheckScreen'
+import { CrosspostScreen } from './screens/crosspost/CrosspostScreen'
 import { useTheme } from './theme/useTheme'
 import { Button, Callout, Icon, ToastStack, type IconName, type ToastItem } from './ui'
 import avarohaLogo from './assets/avaroha-logo.png'
@@ -35,7 +36,7 @@ const HEALTH_SETTINGS = [
   'transfer'
 ] as const satisfies readonly (keyof Config)[]
 
-type Screen = 'upload' | 'settings' | 'health'
+type Screen = 'upload' | 'settings' | 'health' | 'crosspost'
 type UploadView =
   | { kind: 'menu' }
   | { kind: 'flow' }
@@ -378,6 +379,13 @@ export default function App() {
               Upload
             </NavButton>
             <NavButton
+              active={screen() === 'crosspost'}
+              icon="globe"
+              onClick={() => setScreen('crosspost')}
+            >
+              Crosspost
+            </NavButton>
+            <NavButton
               active={screen() === 'settings'}
               icon="settings"
               onClick={() => {
@@ -464,6 +472,9 @@ export default function App() {
                 onNotify={showToast}
                 onCheckUpdates={() => void checkForUpdates()}
               />
+            </Show>
+            <Show when={screen() === 'crosspost' && config()}>
+              <CrosspostScreen config={config()!} />
             </Show>
             <Show when={screen() === 'health'}>
               <HealthcheckScreen

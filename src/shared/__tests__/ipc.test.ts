@@ -149,6 +149,24 @@ describe('IPC argument contract', () => {
     expect(() => parseIpcArguments('config:testTorrentClient', [cfg.torrentClient])).toThrow()
   })
 
+  it('validates crosspost requests', () => {
+    expect(parseIpcArguments('crosspost:preview', ['redacted', 'desigaane', '12345'])).toEqual(['redacted', 'desigaane', '12345'])
+    expect(() => parseIpcArguments('crosspost:preview', ['redacted', 'other', '1'])).toThrow()
+    const request = {
+      sourceTrackerId: 'redacted',
+      targetTrackerId: 'desigaane',
+      sourceTorrentId: 1,
+      releaseTypeId: 1,
+      releaseDescription: '',
+      groupId: null,
+      rehostCover: true,
+      addToClient: false
+    }
+    expect(parseIpcArguments('crosspost:submit', [request])).toEqual([request])
+    expect(() => parseIpcArguments('crosspost:submit', [{ ...request, sourceTorrentId: -1 }])).toThrow()
+    expect(() => parseIpcArguments('crosspost:submit', [{ ...request, groupId: 'x' }])).toThrow()
+  })
+
   it('accepts upload:removeResume with a workspace path and rejects an empty string', () => {
     expect(parseIpcArguments('upload:removeResume', ['/userdata/workspace/upload-1/Album'])).toEqual([
       '/userdata/workspace/upload-1/Album'
