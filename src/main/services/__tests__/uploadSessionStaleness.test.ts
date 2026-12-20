@@ -27,14 +27,14 @@ describe('workspace staleness', () => {
   it('rejects a resume path outside app data', async () => {
     const session = newSession()
     await expect(session.resume('/elsewhere/upload-a/Album')).rejects.toThrow(
-      'outside the current Gravlax workspace'
+      'outside the current Avaroha workspace'
     )
   })
 
   it('rejects removing a saved upload path outside app data', async () => {
     const session = newSession()
     await expect(session.removeResume('/elsewhere/upload-a/Album')).rejects.toThrow(
-      'outside the current Gravlax workspace'
+      'outside the current Avaroha workspace'
     )
   })
 })

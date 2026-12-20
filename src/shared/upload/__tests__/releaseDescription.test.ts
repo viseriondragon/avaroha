@@ -30,7 +30,7 @@ describe('renderReleaseDescription', () => {
     expect(web16).toContain('[b]16 bit [color=#2E86C1]44.1[/color] kHz[/b]')
     expect(web16).toContain('[b]More info:[/b] [url=https://marlovenn.bandcamp.com/album/quiet-harbour]Bandcamp[/url]')
     expect(web16).toContain('[b]More info:[/b] [url=https://musicbrainz.org/release/00000000-0000-0000-0000-000000000000]MusicBrainz[/url]')
-    expect(web16).toContain('[hr]Uploaded with [b]gravlax[/b] v0.7.3')
+    expect(web16).toContain('[hr] [img]https://i.ibb.co/xKhqGPv3/avaroha-logo.png[/img] [b] Uploaded with [color=pink] [url=https://github.com/viseriondragon/avaroha] Avaroha [/url] [/color] [/b]')
 
     const mixed = renderReleaseDescription(
       DEFAULT_RELEASE_TEMPLATE,
@@ -79,17 +79,17 @@ describe('renderReleaseDescription', () => {
     expect(multiDisc).toBe('Disc 1: 01. Opening\nDisc 2: 01. Closing')
   })
 
-  it('appends the gravlax footer unless disabled or already present', () => {
+  it('appends the Avaroha footer unless disabled or already present', () => {
     const input = RELEASE_DESCRIPTION_SAMPLES.find((s) => s.id === 'web-16')!.input
     expect(renderReleaseDescription('{{ spectrals }}', input)).toBe(
-      `${SPECTRAL_PLACEHOLDER_BODY}\n[hr]Uploaded with [b]gravlax[/b] v0.7.3`
+      `${SPECTRAL_PLACEHOLDER_BODY}\n[hr] [img]https://i.ibb.co/xKhqGPv3/avaroha-logo.png[/img] [b] Uploaded with [color=pink] [url=https://github.com/viseriondragon/avaroha] Avaroha [/url] [/color] [/b]`
     )
     expect(renderReleaseDescription('{{ spectrals }}', input, { includeFooter: false })).toBe(
       SPECTRAL_PLACEHOLDER_BODY
     )
     expect(
-      renderReleaseDescription('{{ spectrals }}\nMade with Gravlax {{ version }}', input)
-    ).toBe(`${SPECTRAL_PLACEHOLDER_BODY}\nMade with Gravlax 0.7.3`)
+      renderReleaseDescription('{{ spectrals }}\nMade with Avaroha {{ version }}', input)
+    ).toBe(`${SPECTRAL_PLACEHOLDER_BODY}\nMade with Avaroha 0.7.3`)
   })
 })
 

@@ -29,7 +29,7 @@ describe('mixed WEB tracker guidance', () => {
   it('warns about the in-app report when both trackers are selected', () => {
     const guidance = mixedWebTrackerGuidance('WEB', mixed, ['redacted', 'orpheus'])
     expect(guidance).toContain('Submit that proof directly')
-    expect(guidance).toContain('Use Gravlax’s lossy-master report only for an actual lossy master')
+    expect(guidance).toContain('Use Avaroha’s lossy-master report only for an actual lossy master')
   })
 
   it('stays hidden for CDs and uniform WEB releases', () => {

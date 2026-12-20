@@ -1,13 +1,13 @@
-appId: com.gravlax.app
-productName: Gravlax
+appId: com.avaroha.app
+productName: Avaroha
 directories:
   buildResources: resources
   output: dist
 afterPack: scripts/adhocSign.cjs
 publish:
   provider: github
-  owner: gravlax7
-  repo: gravlax
+  owner: viseriondragon
+  repo: avaroha
   # Keep the release open while each OS job attaches its files. The workflow
   # publishes it only after every job succeeds.
   releaseType: draft
@@ -15,6 +15,10 @@ files:
   - out/**/*
   - package.json
 extraResources:
+  - from: LICENSE
+    to: licenses/Avaroha-LICENSE.txt
+  - from: src/renderer/src/assets/fonts/OFL.txt
+    to: licenses/Rozha-One-OFL.txt
   - from: node_modules/@fontsource-variable/inter/LICENSE
     to: licenses/Inter-OFL.txt
   - from: node_modules/@fontsource-variable/jetbrains-mono/LICENSE

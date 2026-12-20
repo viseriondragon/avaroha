@@ -23,7 +23,7 @@ import { SettingsScreen } from './screens/SettingsScreen'
 import { HealthcheckScreen } from './screens/HealthcheckScreen'
 import { useTheme } from './theme/useTheme'
 import { Button, Callout, Icon, ToastStack, type IconName, type ToastItem } from './ui'
-import gravlaxLogo from './assets/gravlax-logo.svg'
+import avarohaLogo from './assets/avaroha-logo.png'
 
 /** Settings sections that some health row depends on. */
 const HEALTH_SETTINGS = [
@@ -159,7 +159,7 @@ export default function App() {
       if (announce && result.status === 'available') {
         showToast({
           level: 'info',
-          message: `Gravlax v${result.latestVersion} is available. Open Settings to update.`
+          message: `Avaroha v${result.latestVersion} is available. Open Settings to update.`
         })
       }
     } finally {
@@ -364,15 +364,11 @@ export default function App() {
       <div class="flex flex-1 min-h-0">
         <nav class="app-no-drag w-(--sidebar-width) bg-surface border-r border-border flex flex-col">
           <div class="flex flex-1 min-h-0 flex-col gap-1 p-3">
-            <div class="flex items-center gap-2 font-sans font-extrabold text-[18px] tracking-[0.1em] mb-3 pl-2">
-              <img
-                src={gravlaxLogo}
-                alt=""
-                width={24}
-                height={24}
-                class="block -translate-y-px"
-              />
-              GRAVLAX
+            <div class="flex items-center gap-[9px] mb-3 pl-2">
+              <img src={avarohaLogo} alt="Avaroha" width={26} height={26} class="block" />
+              <span lang="sa" class="font-display text-[27px] leading-none tracking-[0.01em] text-fg translate-y-px">
+                अवरोह
+              </span>
             </div>
             <NavButton
               active={screen() === 'upload'}

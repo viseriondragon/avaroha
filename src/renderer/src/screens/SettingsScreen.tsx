@@ -39,7 +39,7 @@ import { TorrentClientPanel } from './TorrentClientPanel'
 const WORKSPACE_PANE = {
   id: 'workspace' as const,
   title: 'Workspace',
-  description: 'Manage local files Gravlax creates while it prepares uploads.'
+  description: 'Manage local files Avaroha creates while it prepares uploads.'
 }
 const STATISTICS_PANE = {
   id: 'statistics' as const,
@@ -49,7 +49,7 @@ const STATISTICS_PANE = {
 const UPDATES_PANE = {
   id: 'updates' as const,
   title: 'Updates',
-  description: 'Check for new Gravlax releases.'
+  description: 'Check for new Avaroha releases.'
 }
 type PaneID =
   | SectionID
@@ -491,7 +491,7 @@ export function SettingsScreen(props: {
         {(change) => (
           <Modal
             title="Change workspace folder?"
-            description={`Gravlax will cancel active work and permanently delete ${formatByteSize(change().bytes)} from the old workspace at ${change().from}. Saved working copies will no longer be available to resume. Original release folders and files already sent to a torrent client or seedbox will not be deleted. The new workspace will be ${change().to}.`}
+            description={`Avaroha will cancel active work and permanently delete ${formatByteSize(change().bytes)} from the old workspace at ${change().from}. Saved working copies will no longer be available to resume. Original release folders and files already sent to a torrent client or seedbox will not be deleted. The new workspace will be ${change().to}.`}
             options={['Change folder and clear old workspace', 'Cancel']}
             destructiveIndex={0}
             defaultIndex={1}
@@ -524,11 +524,11 @@ function UpdatesPanel(props: {
   const message = (): string => {
     const result = props.result
     if (props.checking) return 'Checking for updates…'
-    if (!result) return 'Check for the latest Gravlax release.'
+    if (!result) return 'Check for the latest Avaroha release.'
     if (result.status === 'disabled') return 'Updates are checked in packaged releases.'
-    if (result.status === 'up-to-date') return `Gravlax v${result.currentVersion} is up to date.`
+    if (result.status === 'up-to-date') return `Avaroha v${result.currentVersion} is up to date.`
     if (result.status === 'error') return 'Could not check for updates. Try again later.'
-    return `Gravlax v${result.latestVersion} is available.`
+    return `Avaroha v${result.latestVersion} is available.`
   }
 
   return (
@@ -539,7 +539,7 @@ function UpdatesPanel(props: {
           <div>
             <div class="font-semibold">Update available</div>
             <div class="mt-1">
-              Download Gravlax v{latestVersion()}, then install it manually.
+              Download Avaroha v{latestVersion()}, then install it manually.
             </div>
           </div>
         </Callout>
@@ -632,7 +632,7 @@ function WorkspacePanel(props: {
         </div>
         <FieldError issue={props.issue} />
         <div class="text-sm leading-[1.4] text-fg-muted">
-          Choose a new or empty folder used only by Gravlax. Leave empty to use the default folder.
+          Choose a new or empty folder used only by Avaroha. Leave empty to use the default folder.
         </div>
         <Show when={info()}>
           {(current) => (

@@ -568,7 +568,7 @@ export class UploadSession {
   async resume(workspacePath: string): Promise<void> {
     const workspaceDirectory = this.deps.getConfig().directories.workspace
     if (!uploadWorkspaceBelongsToUserData(this.deps.userDataPath, workspacePath, workspaceDirectory)) {
-      throw new Error('Upload workspace is outside the current Gravlax workspace.')
+      throw new Error('Upload workspace is outside the current Avaroha workspace.')
     }
     await assertToolHealth(this.deps.tools)
     await this.persistNow()
@@ -612,7 +612,7 @@ export class UploadSession {
   async removeResume(workspacePath: string): Promise<void> {
     const workspaceDirectory = this.deps.getConfig().directories.workspace
     if (!uploadWorkspaceBelongsToUserData(this.deps.userDataPath, workspacePath, workspaceDirectory)) {
-      throw new Error('Upload workspace is outside the current Gravlax workspace.')
+      throw new Error('Upload workspace is outside the current Avaroha workspace.')
     }
     const workspaceRootPath = uploadWorkspaceRootForPath(resolve(workspacePath))
     const sourcePath = await readUploadWorkspaceSource(workspaceRootPath).catch(() => '')

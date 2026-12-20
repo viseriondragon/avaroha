@@ -23,7 +23,7 @@ describe('generateReleaseDescription', () => {
     expect(desc).toContain('[b]16 bit [color=#2E86C1]44.1[/color] kHz[/b]')
     expect(desc).toContain('[b]More info:[/b] [url=https://www.discogs.com/release/1]Discogs[/url]')
     expect(desc).toContain('[b]More info:[/b] [url=https://musicbrainz.org/release/abc]MusicBrainz[/url]')
-    expect(desc).toContain('[hr]Uploaded with [b]gravlax[/b] v0.1.0')
+    expect(desc).toContain('[hr] [img]https://i.ibb.co/xKhqGPv3/avaroha-logo.png[/img] [b] Uploaded with [color=pink] [url=https://github.com/viseriondragon/avaroha] Avaroha [/url] [/color] [/b]')
   })
 
   it('adds only a short lossy notice when flagged', () => {
@@ -33,7 +33,7 @@ describe('generateReleaseDescription', () => {
     })
     expect(desc).toContain('[u]Lossy Notes:[/u]')
     expect(desc).toContain('Reported as lossy master.')
-    expect(desc).toContain('[hr]Uploaded with [b]gravlax[/b] v0.1.0')
+    expect(desc).toContain('[hr] [img]https://i.ibb.co/xKhqGPv3/avaroha-logo.png[/img] [b] Uploaded with [color=pink] [url=https://github.com/viseriondragon/avaroha] Avaroha [/url] [/color] [/b]')
   })
 
   it('says lossy WEB in the lossy notice for WEB releases', () => {
@@ -79,7 +79,7 @@ describe('generateReleaseDescription', () => {
       '{{ spectrals }}\n{{ year }} | {{ edition_title }} | {{ label }} | {{ catalog }} | {{ comment }}'
     )
     expect(desc).toBe(
-      `${SPECTRAL_PLACEHOLDER}2022 | Deluxe | Northlight | NL-1 | 24-bit WEB\n[hr]Uploaded with [b]gravlax[/b] v0.7.3`
+      `${SPECTRAL_PLACEHOLDER}2022 | Deluxe | Northlight | NL-1 | 24-bit WEB\n[hr] [img]https://i.ibb.co/xKhqGPv3/avaroha-logo.png[/img] [b] Uploaded with [color=pink] [url=https://github.com/viseriondragon/avaroha] Avaroha [/url] [/color] [/b]`
     )
   })
 })

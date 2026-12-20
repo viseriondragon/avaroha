@@ -16,7 +16,7 @@ afterEach(() => {
 })
 
 describe('MusicBrainz provider', () => {
-  it('identifies Gravlax and spaces every request by more than one second', async () => {
+  it('identifies Avaroha and spaces every request by more than one second', async () => {
     const headers: Headers[] = []
     const starts: number[] = []
     vi.stubGlobal(
@@ -40,7 +40,7 @@ describe('MusicBrainz provider', () => {
 
     expect(headers).toHaveLength(3)
     expect(MUSICBRAINZ_USER_AGENT).toBe(
-      `gravlax/${packageJSON.version} ( gravlax.unfreeze415@passfwd.com )`
+      `avaroha/${packageJSON.version} ( https://github.com/viseriondragon/avaroha )`
     )
     for (const requestHeaders of headers) {
       expect(requestHeaders.get('User-Agent')).toBe(MUSICBRAINZ_USER_AGENT)

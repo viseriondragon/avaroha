@@ -245,7 +245,7 @@ export function DescriptionTemplateHelp(props: {
       case 'release':
         return 'Keep {{ spectrals }} so hosted spectrals replace it on submit. Wrap optional fields in {% if … %}.'
       case 'transcode':
-        return 'Keep {{ source_torrent }} outside [url=…]; Gravlax replaces it on submit. Wrap optional fields in {% if … %}.'
+        return 'Keep {{ source_torrent }} outside [url=…]; Avaroha replaces it on submit. Wrap optional fields in {% if … %}.'
     }
   }
 
@@ -427,7 +427,7 @@ export function DescriptionTemplateHelp(props: {
           <Match when={tab() === 'prompt'}>
             <div class="flex flex-col">
               <div class="flex items-center justify-between gap-3 py-2.5 px-4 border-b border-border text-fg-secondary text-sm">
-                <span>Copy this into an AI chat, then say what you want to change. It includes your current template and Gravlax's rules.</span>
+                <span>Copy this into an AI chat, then say what you want to change. It includes your current template and Avaroha's rules.</span>
                 <Button variant="secondary" disabled={!aiPrompt()} onClick={() => void copyPrompt()}>
                   {promptCopied() ? 'Copied' : 'Copy prompt'}
                 </Button>

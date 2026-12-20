@@ -3,7 +3,7 @@
   "configVersion": 1,
   "workspaces": {
     "": {
-      "name": "gravlax",
+      "name": "avaroha",
       "dependencies": {
         "@solidjs/web": "2.0.5",
         "bencode": "^4.0.1",

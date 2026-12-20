@@ -35,7 +35,7 @@ import { asArray, asRecord, compileArtists, decodeHtml } from './json'
 const MAX_ATTEMPTS = 5
 const RETRY_WAIT_MS = 1000
 
-export const GAZELLE_USER_AGENT = `gravlax/${packageJSON.version}`
+export const GAZELLE_USER_AGENT = `avaroha/${packageJSON.version}`
 
 export class TrackerLoginError extends Error {
   constructor(message: string) {

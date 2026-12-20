@@ -1,0 +1,3 @@
+# Avaroha keeps its own release history; see UPSTREAM.md.
+CHANGELOG.md merge=ours
+.release-please-manifest.json merge=ours

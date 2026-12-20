@@ -367,15 +367,15 @@ export function DescriptionTemplatePanel(props: {
 
       <div class="flex items-center justify-between gap-4 px-4 py-3 border border-border rounded-md bg-raised">
         <div class="flex flex-col gap-0.5 min-w-0">
-          <span class="text-sm font-medium text-fg">Include &ldquo;Uploaded with gravlax&rdquo; footer</span>
+          <span class="text-sm font-medium text-fg">Include &ldquo;Uploaded with Avaroha&rdquo; footer</span>
           <span class="text-xs text-fg-secondary">
-            Appends the Gravlax version line to release and transcode descriptions. Helps spot new uploads and catch bugs.
+            Appends the Avaroha credit line to release and transcode descriptions.
           </span>
         </div>
         <Toggle
           on={props.value.includeFooter}
           onChange={(on) => props.onChange({ ...props.value, includeFooter: on })}
-          label="Include Uploaded with gravlax footer"
+          label="Include Uploaded with Avaroha footer"
         />
       </div>
     </div>

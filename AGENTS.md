@@ -1,6 +1,6 @@
 ## What this is
 
-Gravlax is an Electron desktop app that walks a music release through a 7-step upload pipeline to Gazelle-based music trackers: file checks → spectrals → metadata → tags → transcode → upload → seed. It is a TypeScript/Solid.js project.
+Avaroha is an Electron desktop app that walks a music release through a 7-step upload pipeline to Gazelle-based music trackers: file checks → spectrals → metadata → tags → transcode → upload → seed. It is a TypeScript/Solid.js project.
 Inspired by `smoked-salmon` (the Python original lives at `../smoked-salmon` and is a useful reference for tracker/tooling behaviour).
 
 ## Commands
@@ -39,3 +39,12 @@ Whenever possible, remove unused code and simplify to what's absolutely necessar
 Don't write comments that repeat the code.
 
 Write commit messages using Conventional Commits: `<type>[optional scope][!]: <description>` (allowed types: `feat`, `fix`, `docs`, `style`, `refactor`, `perf`, `test`, `build`, `ci`, `chore`, `revert`).
+
+## Avaroha on top of Gravlax
+
+Avaroha is built on Gravlax (`upstream` remote) and merges its changes regularly. [UPSTREAM.md](UPSTREAM.md) records every difference.
+
+- Put Avaroha-only code in its own files, and keep hooks into Gravlax files small.
+- Keep Gravlax's internal names (`window.gravlax`, `gravlax-spectral`, function names, temp-file prefixes). Change only names users see or names existing installs depend on.
+- When you change a Gravlax file or add an Avaroha-only one, add it to UPSTREAM.md.
+- Never squash or rebase a merge from upstream.

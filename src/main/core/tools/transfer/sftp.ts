@@ -147,7 +147,7 @@ async function connect(
   if (cfg.useAgent) {
     const agent = process.env.SSH_AUTH_SOCK?.trim() ||
       (process.platform === 'win32' ? String.raw`\\.\pipe\openssh-ssh-agent` : '')
-    if (!agent) throw new Error('SSH agent unavailable. Set SSH_AUTH_SOCK before starting Gravlax.')
+    if (!agent) throw new Error('SSH agent unavailable. Set SSH_AUTH_SOCK before starting Avaroha.')
     connectConfig.agent = agent
   } else {
     if (cfg.password) connectConfig.password = cfg.password

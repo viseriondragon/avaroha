@@ -67,6 +67,9 @@ Then install dependencies, run `bun run typecheck`, `bun run test` and `bun run 
 | `src/main/core/startup/preV2Backup.ts` | Copies a 1.x `config.json` to `config.pre-v2.json` once, before v2 rewrites it |
 | `src/main/core/config/__tests__/avaroha1Config.test.ts` | A 1.x config loads, validates, saves and reloads without losing a setting |
 | `src/renderer/src/assets/trackers/desigaane.png` | DesiGaane icon |
+| `src/shared/upload/branding.ts` | The "Uploaded with Avaroha" credit line (logo + link) |
+| `src/renderer/src/assets/avaroha-logo.png`, `src/renderer/src/assets/fonts/rozha-one.woff2`, `src/renderer/src/assets/fonts/OFL.txt` | Sidebar logo, the अवरोह wordmark font and its licence |
+| `NOTICE`, `CLAUDE.md` (`@AGENTS.md`), `.gitattributes` | Credit to Gravlax; Claude Code reads AGENTS.md; `merge=ours` for the changelog and release manifest |
 
 ## Gravlax files changed by Avaroha
 
@@ -83,6 +86,19 @@ Then install dependencies, run `bun run typecheck`, `bun run test` and `bun run 
 | `src/main/core/startup/tasks.ts` | `backup-pre-v2-config` task, first in the list | Runs before anything can rewrite the config |
 | `src/main/core/appdata/workspace.ts`, `src/main/core/fileChecks/structure.ts` | `.avaroha-*` file names | See "Names kept" above |
 | `src/renderer/src/components/TrackerIcon.tsx` | DG icon | DesiGaane |
+| `electron-builder.yml` | `appId`, `productName`, `publish`; `extraResources` adds LICENSE and the Rozha One OFL | Install identity (see "Names kept"); licences ship with the app |
+| `package.json`, `bun.lock` | `name`, `version`, `author`, `homepage`, `repository`, `bugs`; the lockfile's root name | Install identity; keep Avaroha's `version` on every merge |
+| `LICENSE` | Second copyright line for viseriondragon | MIT, Gravlax's text otherwise unchanged |
+| `resources/icon.{icns,ico,png}` | Avaroha icons | Branding |
+| `src/renderer/src/assets/gravlax-logo.svg` | Removed | Replaced by the Avaroha logo |
+| `src/main/services/updateCheck.ts` | Release repo `viseriondragon/avaroha` | 1.x and 2.x installs look here for updates |
+| `src/main/core/tools/trackers/gazelle.ts`, `src/main/core/tools/metadata/musicbrainz.ts` | User agents `avaroha/<version>`; MusicBrainz contact is the project URL | Network identity |
+| `src/shared/upload/releaseDescription.ts` | `gravlaxFooter()` returns the Avaroha credit line (no version); duplicate check `/\bavaroha\b/i`; prompt text | Avaroha 1.x footer, with Gravlax's on/off toggle |
+| `src/renderer/src/App.tsx`, `src/renderer/src/theme/styles.css`, `src/renderer/index.html` | Logo + अवरोह wordmark (`font-display`, Rozha One `@font-face`); window title; update toast | Branding |
+| User-visible "Gravlax" → "Avaroha": `src/shared/config/sections.ts`, `src/renderer/src/screens/{SettingsScreen,DescriptionTemplatePanel,DescriptionTemplateHelp}.tsx`, `src/renderer/src/screens/upload/steps/{MetadataStep,TagsStep}.tsx`, `src/shared/upload/{mixedAudio,albumDescription}.ts`, `src/shared/upload/fileChecks/mqa.ts`, `src/main/services/uploadSession.ts`, `src/main/core/appdata/workspace.ts`, `src/main/core/tools/transfer/sftp.ts`, `src/main/core/diagnosticLog.ts` | Strings only; code comments keep Gravlax | Users see Avaroha |
+| `CHANGELOG.md` | Started fresh (`merge=ours`) | Gravlax's entries link to Gravlax PRs |
+| `CONTRIBUTING.md`, `AGENTS.md` | Avaroha wording; AGENTS.md gains an "Avaroha on top of Gravlax" section | Same rules for people and agents |
+| Tests that pin the footer or renamed strings: `src/shared/upload/__tests__/{releaseDescription,mixedAudio}.test.ts`, `src/main/core/tools/{upload,transcode}/__tests__/descriptions.test.ts`, `src/main/core/uploadflow/__tests__/uploadReport.test.ts`, `src/main/services/__tests__/{uploadSession,updateCheck,uploadSessionStaleness,workspaceConfigService}.test.ts`, `src/main/core/appdata/__tests__/workspace.test.ts`, `src/main/core/tools/metadata/__tests__/musicbrainz.test.ts` | Avaroha strings | Follow the branding changes |
 | Tests that list every tracker or build a whole config: `src/shared/__tests__/{trackers,ipc}.test.ts`, `src/shared/config/__tests__/{imageHosts,trackers}.test.ts`, `src/main/core/appdata/__tests__/uploadStats.test.ts`, `src/main/core/tools/trackers/__tests__/health.test.ts` | DG rows, provider fields | Follow the tracker and config changes |
 | Tests that name the marker files: `src/main/core/appdata/__tests__/workspace.test.ts`, `src/main/services/__tests__/{workspaceConfigService,uploadSessionWorkspace}.test.ts`, `src/main/core/tools/files/__tests__/apply.integration.test.ts` | `.avaroha-*` names | Follow the marker names |
 

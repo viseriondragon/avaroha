@@ -1,4 +1,4 @@
-# Contributing to Gravlax
+# Contributing to Avaroha
 
 ## Before you start
 
@@ -7,7 +7,7 @@ small improvements can go straight to a pull request.
 
 ## Development
 
-Gravlax targets Node.js 24 and uses Bun to run scripts. Runtime features and
+Avaroha targets Node.js 24 and uses Bun to run scripts. Runtime features and
 integration tests also need `sox`, `flac` (1.5.0 or newer), `metaflac`, and
 `lame` on `PATH` (see [README.md](README.md)).
 
@@ -28,6 +28,8 @@ bun run fixture:tagging
 ## Rules
 
 - Do not write tracker URLs in the codebase.
+- Avaroha is built on Gravlax. Read [UPSTREAM.md](UPSTREAM.md) before
+  changing a file that came from Gravlax.
 - Keep changes small and focused, and remove unused code.
 - Use Conventional Commits for commit messages (`feat`, `fix`, `docs`, `style`,
   `refactor`, `perf`, `test`, `build`, `ci`, `chore`, `revert`).

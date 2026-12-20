@@ -288,7 +288,7 @@ describe('multi-format upload report', () => {
       )
       expect(snapshot.formats![2]!.releaseDesc).not.toContain('More info')
       for (const format of snapshot.formats ?? []) {
-        expect(format.releaseDesc).toContain('[hr]Uploaded with [b]gravlax[/b] v9.8.7')
+        expect(format.releaseDesc).toContain('[hr] [img]https://i.ibb.co/xKhqGPv3/avaroha-logo.png[/img] [b] Uploaded with [color=pink] [url=https://github.com/viseriondragon/avaroha] Avaroha [/url] [/color] [/b]')
       }
 
       const customCfg = cfgWithTrackers(['redacted'])
@@ -298,10 +298,10 @@ describe('multi-format upload report', () => {
       const custom = await buildUploadSnapshot(state, customCfg, { version: '9.8.7' })
       expect(custom.formats![0]!.releaseDesc).toContain('Release custom 2022 [b]CAT-9[/b]')
       expect(custom.formats![1]!.releaseDesc).toBe(
-        `TC MP3 -> ${SOURCE_TORRENT_PLACEHOLDER} (V0 (VBR))\n[hr]Uploaded with [b]gravlax[/b] v9.8.7`
+        `TC MP3 -> ${SOURCE_TORRENT_PLACEHOLDER} (V0 (VBR))\n[hr] [img]https://i.ibb.co/xKhqGPv3/avaroha-logo.png[/img] [b] Uploaded with [color=pink] [url=https://github.com/viseriondragon/avaroha] Avaroha [/url] [/color] [/b]`
       )
       expect(custom.formats![2]!.releaseDesc).toBe(
-        `TC FLAC -> ${SOURCE_TORRENT_PLACEHOLDER} (Lossless)\n[hr]Uploaded with [b]gravlax[/b] v9.8.7`
+        `TC FLAC -> ${SOURCE_TORRENT_PLACEHOLDER} (Lossless)\n[hr] [img]https://i.ibb.co/xKhqGPv3/avaroha-logo.png[/img] [b] Uploaded with [color=pink] [url=https://github.com/viseriondragon/avaroha] Avaroha [/url] [/color] [/b]`
       )
 
       customCfg.descriptions.includeFooter = false

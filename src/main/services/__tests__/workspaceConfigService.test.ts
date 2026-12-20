@@ -105,7 +105,7 @@ describe('workspace config save', () => {
         {
           section: 'directories',
           field: 'workspace',
-          message: 'Choose a new or empty folder used only by Gravlax.'
+          message: 'Choose a new or empty folder used only by Avaroha.'
         }
       ]
     })

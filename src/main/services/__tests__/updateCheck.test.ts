@@ -20,10 +20,10 @@ describe('update checks', () => {
       status: 'available',
       currentVersion,
       latestVersion: '0.4.0',
-      releaseUrl: 'https://github.com/gravlax7/gravlax/releases/tag/v0.4.0'
+      releaseUrl: 'https://github.com/viseriondragon/avaroha/releases/tag/v0.4.0'
     })
     expect(fetch).toHaveBeenCalledWith(
-      'https://api.github.com/repos/gravlax7/gravlax/releases/latest',
+      'https://api.github.com/repos/viseriondragon/avaroha/releases/latest',
       expect.objectContaining({
         headers: {
           Accept: 'application/vnd.github+json',
@@ -39,7 +39,7 @@ describe('update checks', () => {
       status: 'available',
       currentVersion,
       latestVersion: '0.4.0',
-      releaseUrl: 'https://github.com/gravlax7/gravlax/releases/tag/0.4.0'
+      releaseUrl: 'https://github.com/viseriondragon/avaroha/releases/tag/0.4.0'
     })
   })
 
@@ -75,7 +75,7 @@ describe('update checks', () => {
     expect(compareVersions([1, 2, 0], [1, 1, 9])).toBeGreaterThan(0)
     expect(compareVersions([1, 2, 0], [1, 2, 0])).toBe(0)
     expect(releasePageUrl('v1.2.3/test')).toBe(
-      'https://github.com/gravlax7/gravlax/releases/tag/v1.2.3%2Ftest'
+      'https://github.com/viseriondragon/avaroha/releases/tag/v1.2.3%2Ftest'
     )
   })
 })

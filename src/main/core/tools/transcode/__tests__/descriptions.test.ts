@@ -11,7 +11,7 @@ describe('generateTranscodeDescription', () => {
     expect(desc).toContain(
       '[code]flac -Vdsc -- input.flac | lame -S -V 0 --vbr-new --ignore-tag-errors - output.mp3[/code]'
     )
-    expect(desc).toContain('[hr]Uploaded with [b]gravlax[/b] v9.8.7')
+    expect(desc).toContain('[hr] [img]https://i.ibb.co/xKhqGPv3/avaroha-logo.png[/img] [b] Uploaded with [color=pink] [url=https://github.com/viseriondragon/avaroha] Avaroha [/url] [/color] [/b]')
   })
 
   it('renders a custom transcode template', () => {
@@ -32,7 +32,7 @@ describe('generateConversionDescription', () => {
     expect(desc).toContain('16 bit [color=#2E86C1]48.0[/color] kHz')
     expect(desc).toContain(`[b]Source:[/b] ${SOURCE_TORRENT_PLACEHOLDER}`)
     expect(desc).not.toContain('More info')
-    expect(desc).toContain('[hr]Uploaded with [b]gravlax[/b] v9.8.7')
+    expect(desc).toContain('[hr] [img]https://i.ibb.co/xKhqGPv3/avaroha-logo.png[/img] [b] Uploaded with [color=pink] [url=https://github.com/viseriondragon/avaroha] Avaroha [/url] [/color] [/b]')
   })
 
   it('returns nothing when sample rate is missing', () => {
@@ -60,7 +60,7 @@ describe('generateConversionDescription', () => {
       [],
       '{{ format }} {{ bit_depth }}/{{ sample_rate }} <- {{ source_torrent }}'
     )
-    expect(desc).toBe(`FLAC 16/48.0 <- ${SOURCE_TORRENT_PLACEHOLDER}\n[hr]Uploaded with [b]gravlax[/b] v9.8.7`)
+    expect(desc).toBe(`FLAC 16/48.0 <- ${SOURCE_TORRENT_PLACEHOLDER}\n[hr] [img]https://i.ibb.co/xKhqGPv3/avaroha-logo.png[/img] [b] Uploaded with [color=pink] [url=https://github.com/viseriondragon/avaroha] Avaroha [/url] [/color] [/b]`)
 
     const withoutFooter = generateConversionDescription(
       48000,

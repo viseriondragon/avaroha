@@ -29,7 +29,7 @@ const MUSICBRAINZ_RELEASE_PATH =
 
 export const MUSICBRAINZ_NAME = 'MusicBrainz'
 export const MUSICBRAINZ_USER_AGENT =
-  `gravlax/${packageJSON.version} ( gravlax.unfreeze415@passfwd.com )`
+  `avaroha/${packageJSON.version} ( https://github.com/viseriondragon/avaroha )`
 
 const MUSICBRAINZ_HEADERS: Record<string, string> = {
   Accept: 'application/json',

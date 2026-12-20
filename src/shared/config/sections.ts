@@ -11,14 +11,14 @@ function trackerFields(): FieldMetadata[] {
     {
       name: `${id}.siteUrl`,
       label: `${trackerName(id)} site host`,
-      description: 'Gravlax always connects over HTTPS.',
+      description: 'Avaroha always connects over HTTPS.',
       placeholder: 'tracker.example',
       type: 'host' as const
     },
     {
       name: `${id}.announceUrl`,
       label: `${trackerName(id)} announce host`,
-      description: 'Enter only the host. Gravlax adds HTTPS, your passkey and the announce path.',
+      description: 'Enter only the host. Avaroha adds HTTPS, your passkey and the announce path.',
       placeholder: 'announce.example',
       type: 'host' as const
     },
@@ -62,7 +62,7 @@ export function sections(): SectionMetadata[] {
       id: 'directories',
       title: 'Directories',
       description:
-        'Select the directories Gravlax will use.',
+        'Select the directories Avaroha will use.',
       fields: [
         { name: 'source', label: 'Source', description: 'Folder where you place releases before uploading. Acts as a source for new uploads so you don\'t have to import folders manually.', type: 'path' },
         { name: 'torrents', label: 'Torrents', description: 'Optional folder to store torrent files after uploading.', type: 'path' },
@@ -246,15 +246,15 @@ export function sections(): SectionMetadata[] {
     {
       id: 'descriptions',
       title: 'Description templates',
-      description: 'Templates Gravlax writes for each upload. You can still edit them on the upload step.',
+      description: 'Templates Avaroha writes for each upload. You can still edit them on the upload step.',
       fields: [
         { name: 'albumTemplate', label: 'Album description template', type: 'string' },
         { name: 'releaseTemplate', label: 'Source release description template', type: 'string' },
         { name: 'transcodeTemplate', label: 'Transcode description template', type: 'string' },
         {
           name: 'includeFooter',
-          label: "Include 'Uploaded with gravlax' footer",
-          description: 'Appends the Gravlax version footer to release and transcode descriptions.',
+          label: "Include 'Uploaded with Avaroha' footer",
+          description: 'Appends the Avaroha credit line to release and transcode descriptions.',
           type: 'bool'
         }
       ]

@@ -181,7 +181,7 @@ class DiagnosticLog {
 
   report(): string {
     const header = [
-      'Gravlax tracker diagnostics',
+      'Avaroha tracker diagnostics',
       `App: ${this.app.appVersion}`,
       `System: ${this.app.platform} ${this.app.arch}`,
       ''

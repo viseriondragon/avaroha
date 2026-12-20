@@ -459,7 +459,7 @@ export const DESCRIPTION_SAMPLES: DescriptionSample[] = [
 /** Self-contained prompt so another AI can edit a template with Gravlax's exact rules. */
 export function buildAlbumTemplateAiPrompt(currentTemplate: string): string {
   return buildTemplateAiPrompt({
-    intro: 'Help me edit my Gravlax album description template.',
+    intro: 'Help me edit my Avaroha album description template.',
     fieldsHeading: 'Release fields',
     trackHeading: 'Track fields (inside {% for track in tracks %})',
     fields: ALBUM_TEMPLATE_FIELDS,

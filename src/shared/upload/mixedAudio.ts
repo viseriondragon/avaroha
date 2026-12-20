@@ -13,13 +13,13 @@ export function mixedWebTrackerGuidance(
   const red = trackerIds.includes('redacted')
   const ops = trackerIds.includes('orpheus')
   if (red && ops) {
-    return 'Keep the retailer receipt and album information for RED. Submit that proof directly in a lossy master approval request report on OPS, including for a FLAC-only hybrid release. Use Gravlax’s lossy-master report only for an actual lossy master. Gravlax cannot verify the proof, report, or approval.'
+    return 'Keep the retailer receipt and album information for RED. Submit that proof directly in a lossy master approval request report on OPS, including for a FLAC-only hybrid release. Use Avaroha’s lossy-master report only for an actual lossy master. Avaroha cannot verify the proof, report, or approval.'
   }
   if (red) {
-    return 'Keep the retailer receipt and album information showing that the mixed files came from the retailer. RED staff may request them. Gravlax cannot verify this proof.'
+    return 'Keep the retailer receipt and album information showing that the mixed files came from the retailer. RED staff may request them. Avaroha cannot verify this proof.'
   }
   if (ops) {
-    return 'Submit proof that the retailer supplied the mixed files directly in a lossy master approval request report on OPS, including for a FLAC-only hybrid release. Gravlax cannot verify the proof, report, or approval.'
+    return 'Submit proof that the retailer supplied the mixed files directly in a lossy master approval request report on OPS, including for a FLAC-only hybrid release. Avaroha cannot verify the proof, report, or approval.'
   }
   return null
 }

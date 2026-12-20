@@ -1,8 +1,8 @@
 import type { UpdateCheckResult } from '@shared/types'
 import { DEFAULT_USER_AGENT } from '@main/core/tools/http'
 
-const LATEST_RELEASE_URL = 'https://api.github.com/repos/gravlax7/gravlax/releases/latest'
-const RELEASE_PAGE_ROOT = 'https://github.com/gravlax7/gravlax/releases/tag/'
+const LATEST_RELEASE_URL = 'https://api.github.com/repos/viseriondragon/avaroha/releases/latest'
+const RELEASE_PAGE_ROOT = 'https://github.com/viseriondragon/avaroha/releases/tag/'
 const UPDATE_TIMEOUT_MS = 5_000
 
 type Version = readonly [number, number, number]

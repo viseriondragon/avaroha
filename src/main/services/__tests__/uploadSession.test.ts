@@ -451,7 +451,7 @@ describe('UploadSession', () => {
     await session.ensureUploadReport()
 
     expect(session.getState().upload.formats?.[0]?.releaseDesc).toContain(
-      '[hr]Uploaded with [b]gravlax[/b] v9.8.7'
+      '[hr] [img]https://i.ibb.co/xKhqGPv3/avaroha-logo.png[/img] [b] Uploaded with [color=pink] [url=https://github.com/viseriondragon/avaroha] Avaroha [/url] [/color] [/b]'
     )
   })
 

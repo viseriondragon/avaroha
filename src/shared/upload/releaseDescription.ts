@@ -9,6 +9,7 @@ import {
   type DescriptionSample,
   type TrackDescInput
 } from './albumDescription'
+import { avarohaCreditLine } from './branding'
 import { lossyReportPhrase } from './lossyReport'
 import { SPECTRAL_PLACEHOLDER_BODY } from './spectralDescription'
 import {
@@ -113,18 +114,13 @@ export function formatAudioDetails(
   return lines.join('\n')
 }
 
-export function gravlaxFooter(version?: string): string {
-  const v = (version ?? '').trim()
-  return v ? `[hr]Uploaded with [b]gravlax[/b] v${v}` : '[hr]Uploaded with [b]gravlax[/b]'
+export function gravlaxFooter(): string {
+  return `[hr] ${avarohaCreditLine()}`
 }
 
-function appendGravlaxFooter(
-  text: string,
-  version: string | undefined,
-  includeFooter: boolean
-): string {
-  if (!includeFooter || /\bgravlax\b/i.test(text)) return text
-  const footer = gravlaxFooter(version)
+function appendGravlaxFooter(text: string, includeFooter: boolean): string {
+  if (!includeFooter || /\bavaroha\b/i.test(text)) return text
+  const footer = gravlaxFooter()
   return text ? `${text}\n${footer}` : footer
 }
 
@@ -160,7 +156,7 @@ export const RELEASE_TEMPLATE_FIELDS: TemplateField[] = [
   { name: 'label', description: 'Record label.' },
   { name: 'catalog', description: 'Catalog number.' },
   { name: 'comment', description: 'Release comment tag.' },
-  { name: 'version', description: 'Gravlax app version.' },
+  { name: 'version', description: 'Avaroha app version.' },
   { name: 'tracks', description: 'Track list for {% for track in tracks %}.' },
   { name: 'number', description: 'Zero-padded track number (01, 02…).', track: true },
   { name: 'title', description: 'Track title, with guests as feat.', track: true },
@@ -234,7 +230,7 @@ export function renderReleaseDescription(
 ): string {
   const { nodes } = parseTemplate(template)
   const text = renderTemplate(nodes, buildReleaseDescriptionContext(input)).text.trimEnd()
-  return appendGravlaxFooter(text, input.version, options?.includeFooter ?? true)
+  return appendGravlaxFooter(text, options?.includeFooter ?? true)
 }
 
 export function checkReleaseTemplate(
@@ -248,7 +244,7 @@ export function checkReleaseTemplate(
     schema: RELEASE_TEMPLATE_SCHEMA,
     samples,
     buildContext: (sample) => buildReleaseDescriptionContext(sample.input),
-    formatText: (text, sample) => appendGravlaxFooter(text, sample.input.version, includeFooter),
+    formatText: (text) => appendGravlaxFooter(text, includeFooter),
     extraProblems: (text) =>
       text.includes(SPECTRAL_PLACEHOLDER_BODY)
         ? []
@@ -281,7 +277,7 @@ export const TRANSCODE_TEMPLATE_FIELDS: TemplateField[] = [
   { name: 'bit_depth', description: 'Output bit depth for uniform FLAC conversions (16 or 24).' },
   { name: 'sample_rate', description: 'Output sample rate in kHz for uniform FLAC conversions (48.0…).' },
   { name: 'mixed_audio', description: 'Set when a FLAC conversion keeps mixed sample rates.' },
-  { name: 'version', description: 'Gravlax app version.' },
+  { name: 'version', description: 'Avaroha app version.' },
   { name: 'tracks', description: 'Output track list for FLAC conversions inside {% for track in tracks %}.' },
   { name: 'number', description: 'Zero-padded track number (01, 02…).', track: true },
   { name: 'title', description: 'Track title, with guests as feat.', track: true },
@@ -326,7 +322,7 @@ export function renderTranscodeDescription(
 ): string {
   const { nodes } = parseTemplate(template)
   const text = renderTemplate(nodes, buildTranscodeDescriptionContext(input)).text.trimEnd()
-  return appendGravlaxFooter(text, input.version, options?.includeFooter ?? true)
+  return appendGravlaxFooter(text, options?.includeFooter ?? true)
 }
 
 export function checkTranscodeTemplate(
@@ -340,7 +336,7 @@ export function checkTranscodeTemplate(
     schema: TRANSCODE_TEMPLATE_SCHEMA,
     samples,
     buildContext: (sample) => buildTranscodeDescriptionContext(sample.input),
-    formatText: (text, sample) => appendGravlaxFooter(text, sample.input.version, includeFooter),
+    formatText: (text) => appendGravlaxFooter(text, includeFooter),
     extraProblems: (text) =>
       text.includes(SOURCE_TORRENT_PLACEHOLDER)
         ? []
@@ -515,14 +511,14 @@ export const TRANSCODE_DESCRIPTION_SAMPLES: TranscodeDescriptionSample[] = [
 
 export function buildReleaseTemplateAiPrompt(currentTemplate: string): string {
   return buildTemplateAiPrompt({
-    intro: 'Help me edit my Gravlax source release description template (used for the original FLAC upload).',
+    intro: 'Help me edit my Avaroha source release description template (used for the original FLAC upload).',
     fieldsHeading: 'Release fields',
     trackHeading: 'Track fields (inside {% for track in tracks %})',
     fields: RELEASE_TEMPLATE_FIELDS,
     validationRules: [
       '- Keep {{ spectrals }} in the output so hosted spectral images are inserted at submit time. Do not wrap it in another [hide=…] tag (it already outputs a [hide=Spectrals] block).',
       '- Wrap optional fields (such as audio_details, bit_depth, sample_rate, mixed_audio, lossy_report, source_url, other_links, year, edition_title, label, catalog, comment, duration, disc_start) in {% if … %}.',
-      '- Do not add an "Uploaded with gravlax" footer unless asked; Gravlax appends it automatically when enabled.'
+      '- Do not add an "Uploaded with Avaroha" footer unless asked; Avaroha appends it automatically when enabled.'
     ],
     currentTemplate
   })
@@ -530,14 +526,14 @@ export function buildReleaseTemplateAiPrompt(currentTemplate: string): string {
 
 export function buildTranscodeTemplateAiPrompt(currentTemplate: string): string {
   return buildTemplateAiPrompt({
-    intro: 'Help me edit my Gravlax transcode description template (used for MP3 transcodes and 16-bit FLAC downconverts).',
+    intro: 'Help me edit my Avaroha transcode description template (used for MP3 transcodes and 16-bit FLAC downconverts).',
     fieldsHeading: 'Transcode fields',
     trackHeading: 'Track fields (inside {% for track in tracks %}, populated for FLAC conversions)',
     fields: TRANSCODE_TEMPLATE_FIELDS,
     validationRules: [
       '- Keep {{ source_torrent }} in the output so the uploaded FLAC torrent URL is inserted at submit time. Print it directly (not inside [url=…]), because the placeholder text before submit is italicized.',
       '- Wrap optional fields (such as audio_details, bitrate, bit_depth, sample_rate, mixed_audio, duration) in {% if … %}; MP3 transcodes leave audio_details and tracks empty.',
-      '- Do not add an "Uploaded with gravlax" footer unless asked; Gravlax appends it automatically when enabled.'
+      '- Do not add an "Uploaded with Avaroha" footer unless asked; Avaroha appends it automatically when enabled.'
     ],
     currentTemplate
   })

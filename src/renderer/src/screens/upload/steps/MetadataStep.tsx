@@ -82,7 +82,7 @@ export function MetadataStep(props: {
   return (
     <Section
       title="Metadata"
-      description="Choose how Gravlax should prepare the upload metadata."
+      description="Choose how Avaroha should prepare the upload metadata."
     >
       <div class="grid grid-cols-1 @lg:grid-cols-2 gap-3">
         <Card
@@ -94,7 +94,7 @@ export function MetadataStep(props: {
             <div class="flex-1 min-w-0">
               <div class="font-semibold">Manual</div>
               <div class="text-sm text-fg-secondary">
-                Review or edit the current tags. Gravlax will rewrite and standardize them even if
+                Review or edit the current tags. Avaroha will rewrite and standardize them even if
                 you make no changes.
               </div>
             </div>

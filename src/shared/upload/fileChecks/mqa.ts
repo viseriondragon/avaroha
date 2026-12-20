@@ -3,7 +3,7 @@ import type { CheckTone } from './types'
 
 export const MQA_NOTE =
   'Say the highest unfolded resolution in the release description. For web sources, ' +
-  'name the service. Gravlax cannot check either.'
+  'name the service. Avaroha cannot check either.'
 
 export function validateMqaEditionTitle(
   fileChecks: Pick<FileChecksSnapshot, 'mqa'>,

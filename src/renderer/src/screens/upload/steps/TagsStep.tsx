@@ -218,7 +218,7 @@ export function TagsStep(props: {
       <Show when={props.state.tags.releaseStatus !== 'loading'}>
         <Show when={keepExistingTags()}>
           <Callout tone="info">
-            Gravlax will use the tags read from these FLAC files and will not rewrite them.
+            Avaroha will use the tags read from these FLAC files and will not rewrite them.
           </Callout>
         </Show>
         <SeparatorArtistBanner

@@ -1,5 +1,11 @@
 @import 'tailwindcss';
 
+@font-face {
+  font-family: 'Rozha One';
+  src: url('../assets/fonts/rozha-one.woff2') format('woff2');
+  font-display: block;
+}
+
 @theme {
   --text-*: initial;
   --text-xs: 11px;
@@ -23,6 +29,7 @@
 
   --font-sans: 'Inter Variable', sans-serif;
   --font-mono: 'JetBrains Mono Variable', monospace;
+  --font-display: 'Rozha One', Georgia, serif;
 
   --ease-snappy: cubic-bezier(0.2, 0.9, 0.3, 1);
 

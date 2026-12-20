@@ -371,7 +371,7 @@ export async function validateWorkspaceTarget(
     const entries = await readdir(root)
     if (entries.length === 0) return null
     if (!entries.includes(WORKSPACE_MARKER_FILE)) {
-      return 'Choose a new or empty folder used only by Gravlax.'
+      return 'Choose a new or empty folder used only by Avaroha.'
     }
     const marker = await readFile(join(root, WORKSPACE_MARKER_FILE), 'utf8').catch(() => '')
     if (marker !== WORKSPACE_MARKER) return 'Workspace ownership marker is invalid.'

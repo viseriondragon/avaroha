@@ -127,16 +127,16 @@ describe('custom workspace root', () => {
     await expect(workspaceAvailable(userDataPath, custom)).resolves.toEqual({ available: true })
   })
 
-  it('rejects a non-empty folder that Gravlax does not own', async () => {
+  it('rejects a non-empty folder that Avaroha does not own', async () => {
     const custom = join(root, 'music')
     await mkdir(custom)
     await writeFile(join(custom, 'keep.txt'), 'mine')
 
     await expect(validateWorkspaceTarget(userDataPath, custom)).resolves.toBe(
-      'Choose a new or empty folder used only by Gravlax.'
+      'Choose a new or empty folder used only by Avaroha.'
     )
     await expect(clearWorkspace(userDataPath, custom)).rejects.toThrow(
-      'Choose a new or empty folder used only by Gravlax.'
+      'Choose a new or empty folder used only by Avaroha.'
     )
     await expect(readFile(join(custom, 'keep.txt'), 'utf8')).resolves.toBe('mine')
   })

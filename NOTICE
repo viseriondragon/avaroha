@@ -1,0 +1,30 @@
+Avaroha
+=======
+
+Avaroha is built on Gravlax, the original work of gravlax7, and merges its
+changes regularly.
+
+    Upstream project: Gravlax
+    Author:           gravlax7
+    Source:           https://github.com/gravlax7/gravlax
+    License:          MIT (see LICENSE)
+
+Credit for the application's design, code and seven-step upload workflow
+belongs to the Gravlax project and its author.
+
+Avaroha adds:
+
+  - DesiGaane (DG) as a third Gazelle upload tracker.
+  - Crosspost: repost an existing release between RED, OPS and DG,
+    inspired by RedCurry.
+  - Apple Music, Tidal and Qobuz metadata providers.
+  - CD scans in release descriptions.
+  - A WEB provider picker and the {provider}, {bitDepth}, {sampleRate} and
+    {bitDepthRate} folder-name tokens.
+
+Third-party fonts:
+
+  - Rozha One, Copyright (c) 2014 Indian Type Foundry, SIL Open Font License
+    1.1 (src/renderer/src/assets/fonts/OFL.txt).
+
+If you find Avaroha useful, please support and credit Gravlax too.

@@ -1,13 +1,21 @@
 {
-  "name": "gravlax",
-  "version": "0.8.2",
+  "name": "avaroha",
+  "version": "1.1.1",
   "description": "Prepare music uploads",
   "main": "./out/main/index.js",
   "author": {
-    "name": "gravlax7",
-    "email": "314761950+gravlax7@users.noreply.github.com"
+    "name": "viseriondragon",
+    "email": "viseriondragon@users.noreply.github.com"
   },
   "license": "MIT",
+  "homepage": "https://github.com/viseriondragon/avaroha#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/viseriondragon/avaroha.git"
+  },
+  "bugs": {
+    "url": "https://github.com/viseriondragon/avaroha/issues"
+  },
   "engines": {
     "node": ">=24"
   },
