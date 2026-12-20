@@ -32,7 +32,7 @@ describe('Discogs provider', () => {
       { name: 'Bandcamp', enabled: true },
       { name: 'Discogs', enabled: false },
       { name: 'Apple Music', enabled: true },
-      { name: 'Tidal', enabled: true },
+      { name: 'Tidal', enabled: false },
       { name: 'Qobuz', enabled: false }
     ])
     expect(createProviders(config).map((provider) => provider.name)).toEqual([

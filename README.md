@@ -49,7 +49,7 @@ The smoked-salmon settings importer has been removed.
 
 > **Note:** Only **ImgBB**, **Catbox**, and **PTScreens** can host spectrals and CD scans. The **Redacted Image Host** can host covers for RED uploads only.
 
-> **Tidal and Qobuz** have no public API. Avaroha uses the credentials of their own web players, so either may stop working without notice. Qobuz also needs the auth token of your own Qobuz account.
+> **Tidal and Qobuz** have no public API. Avaroha uses the credentials of their own web players, so either may stop working without notice. Qobuz also needs the auth token of your own Qobuz account. Tidal currently refuses the web-player credentials, so it is off by default.
 
 Feel free to request support for additional image hosts, metadata providers, or torrent clients.
 
@@ -140,7 +140,7 @@ Turn this on to send release folders to a seedbox over **SFTP** before adding th
 
 ### Metadata Providers
 
-MusicBrainz, Deezer, Bandcamp, Apple Music, and Tidal are on by default and need no setup. To search **Discogs**, enable it and add a personal access token; direct Discogs links work without it. To search **Qobuz**, enable it and add your Qobuz auth token.
+MusicBrainz, Deezer, Bandcamp, and Apple Music are on by default and need no setup. To search **Discogs**, enable it and add a personal access token; direct Discogs links work without it. To search **Qobuz**, enable it and add your Qobuz auth token.
 
 ### Folder Names
 

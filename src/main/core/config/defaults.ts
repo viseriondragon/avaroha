@@ -31,7 +31,7 @@ export function defaultConfig(): Config {
       bandcamp: { enabled: true },
       discogs: { enabled: false, token: '' },
       appleMusic: { enabled: true },
-      tidal: { enabled: true },
+      tidal: { enabled: false },
       qobuz: { enabled: false, token: '' },
       requestTimeoutSeconds: 10
     },

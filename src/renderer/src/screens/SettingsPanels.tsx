@@ -749,7 +749,11 @@ const RELEASE_FOLDER_FIELDS = [
   'catNoOrUpc',
   'source',
   'format',
-  'hiRes'
+  'hiRes',
+  'provider',
+  'bitDepth',
+  'sampleRate',
+  'bitDepthRate'
 ] as const
 
 const TRACK_FILE_FIELDS = ['trackNumber', 'discNumber', 'title', 'artist'] as const
