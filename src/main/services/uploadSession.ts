@@ -40,6 +40,7 @@ import {
   setLossyMaster,
   setSpectralIds,
   setDefaultSpectralIds,
+  setProvider,
   setSourceMedia,
   setMetadataBaseline,
   setMetadataProviders,
@@ -739,6 +740,7 @@ export class UploadSession {
           next.fileChecks?.audio?.highestBitDepth
         ),
         audio: next.fileChecks?.audio,
+        provider: next.draft.provider,
         writeTags: !isKeepExistingSelection(next.metadata.selected)
       })
       next = {
@@ -804,6 +806,11 @@ export class UploadSession {
 
   setLossyComment(value: string): void {
     this.apply(setLossyComment(this.state, value))
+  }
+
+  setProvider(provider: string): void {
+    if (provider === (this.state.draft.provider ?? '')) return
+    this.apply(setProvider(this.state, provider))
   }
 
   setSpectralIds(ids: number[]): void {

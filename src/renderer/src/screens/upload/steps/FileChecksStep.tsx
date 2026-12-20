@@ -7,6 +7,7 @@ import type {
 } from '@shared/types'
 import { SOURCE_MEDIA_OPTIONS } from '@shared/upload/sourceMedia'
 import { Card, Icon, ProgressBar, Section, SegmentedControl, Spinner, ariaBool } from '../../../ui'
+import { ProviderPicker } from './ProviderPicker'
 import {
   AudioLimitsResult,
   AudioSettingsResult,
@@ -134,6 +135,10 @@ export function FileChecksStep(props: { state: UploadFlowStateJSON }) {
             onChange={(next) => void window.gravlax.upload.selectSourceMedia(next)}
           />
         </Card>
+      </Show>
+
+      <Show when={media() === 'WEB'}>
+        <ProviderPicker provider={props.state.draft.provider ?? ''} />
       </Show>
 
       <Show when={!task()}>

@@ -15,6 +15,7 @@ import {
   setCurrentStep,
   setLossyComment,
   setLossyMaster,
+  setProvider,
   setSourceMedia,
   setSpectralIds,
   setDefaultSpectralIds,
@@ -39,6 +40,7 @@ export function snapshot(s: State): UploadFlowSnapshot {
     sourcePath: getSourcePath(s),
     currentStepID: getCurrentStep(s).id,
     sourceMedia: getSourceMedia(s) || undefined,
+    provider: s.draft.provider || undefined,
     lossyMaster: getLossyMaster(s) || undefined,
     lossyComment: getLossyComment(s) || undefined,
     // Kept even when auto, so a `Random` pre-selection survives a restart
@@ -88,6 +90,9 @@ export function restoreState(
   let state = setWorkspacePath(selectSourcePath(newState(), snap.sourcePath), workspacePath)
   if (snap.sourceMedia) {
     state = setSourceMedia(state, snap.sourceMedia)
+  }
+  if (snap.provider) {
+    state = setProvider(state, snap.provider)
   }
   if (snap.lossyMaster) {
     state = setLossyMaster(state, true)

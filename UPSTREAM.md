@@ -71,6 +71,8 @@ Then install dependencies, run `bun run typecheck`, `bun run test` and `bun run 
 | `src/renderer/src/assets/avaroha-logo.png`, `src/renderer/src/assets/fonts/rozha-one.woff2`, `src/renderer/src/assets/fonts/OFL.txt` | Sidebar logo, the अवरोह wordmark font and its licence |
 | `src/main/core/tools/trackers/desigaane.ts` | DesiGaane client: `token ` key prefix, 5 requests per 10 s, RED's release types |
 | `src/main/core/tools/trackers/uploadRecovery.ts`, `src/main/core/tools/trackers/__tests__/uploadRecovery.test.ts` | Duplicate-safe uploads: hash lookup, one POST, recheck after an unclear result; retries keep the first piece length |
+| `src/shared/upload/namingTokens.ts`, `src/shared/upload/__tests__/namingTokens.test.ts` | `{provider}`, `{bitDepth}`, `{sampleRate}`, `{bitDepthRate}`; transcode names swap `24Bit-96-kHz`-style tokens; empty fields close up inside `{…}` |
+| `src/renderer/src/screens/upload/steps/ProviderPicker.tsx` | WEB provider picker on File checks |
 | `NOTICE`, `CLAUDE.md` (`@AGENTS.md`), `.gitattributes` | Credit to Gravlax; Claude Code reads AGENTS.md; `merge=ours` for the changelog and release manifest |
 
 ## Gravlax files changed by Avaroha
@@ -84,7 +86,11 @@ Then install dependencies, run `bun run typecheck`, `bun run test` and `bun run 
 | `src/main/core/config/store.ts` | DG and the three providers in `normalizeTrackers` / `normalizeMetadataProviders` | Without them a load drops these settings and the next save deletes them |
 | `src/main/core/config/fields.ts` | DG and provider cases | Same fields as RED/OPS and Discogs |
 | `src/main/core/config/validate.ts` | Qobuz token required when Qobuz is on | Same rule as 1.x |
-| `src/shared/upload/naming.ts` | `FOLDER_KEYS` accepts `provider`, `bitDepth`, `sampleRate`, `bitDepthRate` | 1.x folder templates use them |
+| `src/shared/upload/naming.ts` | `FOLDER_KEYS` accepts `provider`, `bitDepth`, `sampleRate`, `bitDepthRate`; `renderReleaseFolder` renders them (and keeps `{format}` plain FLAC beside a bit-depth token); `FilesRenamePlanInput.provider`; `{…}` groups collapse empty fields; the two transcode projections try the token swap first; preview sample provider | 1.x folder templates use them |
+| `src/main/core/tools/transcode/naming.ts` | Passes the target rate in Hz to `projectDownconvertFolderName` | `16Bit-44.1-kHz`, not `44` |
+| `src/shared/types/upload.ts`, `src/main/core/uploadflow/{state,snapshot}.ts`, `src/shared/ipc.ts`, `src/main/ipc.ts`, `src/preload/index.ts`, `src/main/services/uploadSession.ts` | Optional `provider` in the draft and snapshot; `setProvider` | WEB provider picker |
+| `src/main/services/{uploadSession,uploadSessionFileChanges}.ts`, `src/renderer/src/screens/upload/steps/TagsStep.tsx` | Pass `provider` to `buildFilesRenamePlan` | `{provider}` in folder names |
+| `src/renderer/src/screens/upload/steps/FileChecksStep.tsx` | Shows `ProviderPicker` for WEB releases | WEB provider picker |
 | `src/main/core/startup/tasks.ts` | `backup-pre-v2-config` task, first in the list | Runs before anything can rewrite the config |
 | `src/main/core/appdata/workspace.ts`, `src/main/core/fileChecks/structure.ts` | `.avaroha-*` file names | See "Names kept" above |
 | `src/renderer/src/components/TrackerIcon.tsx` | DG icon | DesiGaane |

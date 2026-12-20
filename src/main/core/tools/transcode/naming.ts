@@ -13,7 +13,7 @@ export function buildDownconvertOutputPath(
   sampleRate: number | null
 ): string {
   const sampleRateKhz = sampleRate ? Number((sampleRate / 1000).toFixed(0)) : null
-  const foldername = projectDownconvertFolderName(basename(path), bitDepth, sampleRateKhz)
+  const foldername = projectDownconvertFolderName(basename(path), bitDepth, sampleRateKhz, sampleRate)
   return join(dirname(path), foldername)
 }
 

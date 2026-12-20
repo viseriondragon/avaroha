@@ -205,6 +205,11 @@ export function setSourceMedia(s: State, media: SourceMedia): State {
   }
 }
 
+export function setProvider(s: State, provider: string): State {
+  if (s.draft.sourcePath === '') return s
+  return { ...s, draft: { ...s.draft, provider } }
+}
+
 export function stepIndex(id: StepID): number | null {
   return workflowStepIndex(id)
 }

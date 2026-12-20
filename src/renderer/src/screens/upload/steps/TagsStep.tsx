@@ -86,6 +86,7 @@ export function TagsStep(props: {
       props.state.fileChecks?.audio?.highestBitDepth
     ),
     audio: props.state.fileChecks?.audio,
+    provider: props.state.draft.provider,
     writeTags: !keepExistingTags()
   }))
   const locked = (): boolean =>

@@ -96,6 +96,7 @@ export interface IpcInvokeMap {
   'upload:selectSourceMedia': { args: [SourceMedia]; result: void }
   'upload:setLossyMaster': { args: [boolean]; result: void }
   'upload:setLossyComment': { args: [string]; result: void }
+  'upload:setProvider': { args: [string]; result: void }
   'upload:resolveMetadataUrl': { args: [string]; result: MetadataUrlResolution }
   'upload:selectMetadataMatch': { args: [MetadataSelection | null]; result: void }
   'upload:updateTagsProposed': { args: [Release]; result: void }
@@ -311,6 +312,7 @@ export const IPC_ARGUMENT_SCHEMAS: {
   'upload:selectSourceMedia': z.tuple([z.enum(SOURCE_MEDIA_OPTIONS)]),
   'upload:setLossyMaster': z.tuple([z.boolean()]),
   'upload:setLossyComment': z.tuple([z.string()]),
+  'upload:setProvider': z.tuple([z.string().max(100)]),
   'upload:resolveMetadataUrl': z.tuple([z.string().min(1)]),
   'upload:selectMetadataMatch': z.tuple([objectInput<MetadataSelection>().nullable()]),
   'upload:updateTagsProposed': z.tuple([objectInput<Release>()]),

@@ -100,6 +100,8 @@ export interface Draft {
   sourcePath: string
   workspacePath: string
   sourceMedia: SourceMedia | ''
+  /** Store or streaming service for the `{provider}` folder token. */
+  provider?: string
   lossyMaster: boolean
   lossyComment: string
   /** One-based track numbers whose spectrals go in the release description. */
@@ -647,6 +649,7 @@ export interface UploadFlowSnapshot {
   /** `source` is accepted for snapshots written before the start menu existed. */
   currentStepID: StepID | 'source'
   sourceMedia?: SourceMedia
+  provider?: string
   lossyMaster?: boolean
   lossyComment?: string
   spectralIds?: number[]

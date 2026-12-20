@@ -10,6 +10,13 @@ import type {
   UploadFlowStateJSON
 } from '../types/upload'
 import { dateYear } from '../tags/dates'
+import {
+  BIT_DEPTH_FIELDS,
+  collapseEmptyFields,
+  projectDownconvertQualityToken,
+  projectMp3QualityToken,
+  providerTokens
+} from './namingTokens'
 
 export interface PlannedFileName {
   id: string
@@ -175,6 +182,8 @@ const SAMPLE_PREVIEW_RELEASE: Release = {
   releaseType: 'Album'
 }
 
+const SAMPLE_PREVIEW_PROVIDER = 'Apple Music'
+
 export interface ReleaseFolderPreview {
   flac16: string
   flac24: string
@@ -192,11 +201,11 @@ export function previewReleaseFolderTemplate(template: string): ReleaseFolderPre
   const flac16 = renderReleaseFolder(template, SAMPLE_PREVIEW_RELEASE, 'WEB', 'Lossless', {
     highestBitDepth: 16,
     highestSampleRate: 44100
-  })
+  }, SAMPLE_PREVIEW_PROVIDER)
   const flac24 = renderReleaseFolder(template, SAMPLE_PREVIEW_RELEASE, 'WEB', '24bit Lossless', {
     highestBitDepth: 24,
     highestSampleRate: 96000
-  })
+  }, SAMPLE_PREVIEW_PROVIDER)
   const mp3V0 = projectMp3FolderName(flac16, 'V0')
   return { flac16, flac24, mp3V0, errors, warnings }
 }
@@ -232,6 +241,8 @@ export type FilesRenamePlanInput = {
   sourceMedia: SourceMedia | ''
   encoding?: TranscodeEncoding
   audio?: ReleaseFolderAudioInfo
+  /** Store or streaming service for `{provider}`. */
+  provider?: string
   writeTags?: boolean
 }
 
@@ -292,7 +303,8 @@ export function buildFilesRenamePlan(input: FilesRenamePlanInput): FilesRenamePl
     release,
     input.sourceMedia,
     input.encoding,
-    input.audio
+    input.audio,
+    input.provider
   )
   const folderName = files.apply.grandfathered
     ? files.apply.currentFolderName
@@ -469,13 +481,14 @@ function renderReleaseFolder(
   release: Release,
   sourceMedia: SourceMedia | '',
   encoding?: TranscodeEncoding,
-  audio?: ReleaseFolderAudioInfo
+  audio?: ReleaseFolderAudioInfo,
+  provider?: string
 ): string {
   const year = dateYear(release.year || release.groupYear)
   const catNo = release.catNo ?? ''
   const upc = release.upc ?? ''
   const usesHiRes = parseNamingTemplate(template).parts.some(
-    (part) => part.kind === 'field' && part.value === 'hiRes'
+    (part) => part.kind === 'field' && (part.value === 'hiRes' || BIT_DEPTH_FIELDS.includes(part.value))
   )
   return sanitize(renderTemplate(template, {
     artists: mainArtists(release.artists),
@@ -492,7 +505,13 @@ function renderReleaseFolder(
     format: encoding === '24bit Lossless' && !usesHiRes ? '24bit FLAC' : 'FLAC',
     encoding: encoding ?? 'Lossless',
     releaseType: release.releaseType ?? '',
-    hiRes: formatHiResTag(encoding, audio)
+    hiRes: formatHiResTag(encoding, audio),
+    ...providerTokens({
+      provider,
+      encoding,
+      highestBitDepth: audio?.highestBitDepth,
+      highestSampleRate: audio?.highestSampleRate
+    })
   }))
 }
 
@@ -508,7 +527,7 @@ function cleanBracketGroups(value: string): string {
   return value
     .replace(/\([^()]*\)/g, (part) => cleanBracketPart(part, '(', ')'))
     .replace(/\[[^\[\]]*\]/g, (part) => cleanBracketPart(part, '[', ']'))
-    .replace(/\{[^{}]*\}/g, (part) => cleanBracketPart(part, '{', '}'))
+    .replace(/\{[^{}]*\}/g, (part) => cleanBracketPart(`{${collapseEmptyFields(part.slice(1, -1))}}`, '{', '}'))
 }
 
 function cleanBracketPart(part: string, open: string, close: string): string {
@@ -795,6 +814,8 @@ function stripHiResTag(value: string): string {
 }
 
 export function projectMp3FolderName(folderName: string, bitrate: string): string {
+  const tokenName = projectMp3QualityToken(folderName, bitrate)
+  if (tokenName) return tokenName
   const flac = /(24 ?bit )?FLAC/i
   const lossless = /Lossless/i
   let value = folderName
@@ -814,8 +835,11 @@ export function projectMp3FolderName(folderName: string, bitrate: string): strin
 export function projectDownconvertFolderName(
   folderName: string,
   bitDepth: number,
-  sampleRateKhz: number | null
+  sampleRateKhz: number | null,
+  sampleRateHz?: number | null
 ): string {
+  const tokenName = projectDownconvertQualityToken(folderName, bitDepth, sampleRateHz)
+  if (tokenName) return tokenName
   if (bitDepth === 24 && sampleRateKhz) {
     const rate = `24-${sampleRateKhz}`
     if (HI_RES_TAG.test(folderName)) return folderName.replace(HI_RES_TAG, rate)
