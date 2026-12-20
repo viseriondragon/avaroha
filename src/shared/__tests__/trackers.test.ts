@@ -10,13 +10,14 @@ import {
 
 describe('tracker catalog', () => {
   it('keeps tracker order, names, and codes together', () => {
-    expect(UPLOAD_TRACKER_IDS).toEqual(['redacted', 'orpheus'])
+    expect(UPLOAD_TRACKER_IDS).toEqual(['redacted', 'orpheus', 'desigaane'])
     expect(TRACKER_INFO).toEqual({
       redacted: { name: 'Redacted', code: 'RED' },
-      orpheus: { name: 'Orpheus', code: 'OPS' }
+      orpheus: { name: 'Orpheus', code: 'OPS' },
+      desigaane: { name: 'DesiGaane', code: 'DG' }
     })
-    expect(UPLOAD_TRACKER_IDS.map(trackerName)).toEqual(['Redacted', 'Orpheus'])
-    expect(UPLOAD_TRACKER_IDS.map(trackerCode)).toEqual(['RED', 'OPS'])
+    expect(UPLOAD_TRACKER_IDS.map(trackerName)).toEqual(['Redacted', 'Orpheus', 'DesiGaane'])
+    expect(UPLOAD_TRACKER_IDS.map(trackerCode)).toEqual(['RED', 'OPS', 'DG'])
   })
 
   it('recognizes only catalog tracker ids', () => {

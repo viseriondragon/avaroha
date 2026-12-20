@@ -95,6 +95,9 @@ export function validate(cfg: Config): ValidationIssue[] {
       'Discogs token is required when Discogs is enabled'
     )
   }
+  if (cfg.metadataProviders.qobuz.enabled && cfg.metadataProviders.qobuz.token.trim() === '') {
+    add('metadataProviders', 'qobuz.token', 'Qobuz auth token is required when Qobuz is enabled')
+  }
 
   if (cfg.imageHosts.thesungod.enabled && cfg.imageHosts.thesungod.apiKey === '') {
     add('imageHosts', 'thesungod.apiKey', 'thesungod API key is required when thesungod is enabled')

@@ -61,7 +61,10 @@ Then install dependencies, run `bun run typecheck`, `bun run test` and `bun run 
 
 ## Avaroha-only files
 
-(Filled in as the layer is ported.)
+| File | What |
+|---|---|
+| `src/main/core/config/__tests__/avaroha1Config.test.ts` | A 1.x config loads, validates, saves and reloads without losing a setting |
+| `src/renderer/src/assets/trackers/desigaane.png` | DesiGaane icon |
 
 ## Gravlax files changed by Avaroha
 
@@ -69,6 +72,14 @@ Then install dependencies, run `bun run typecheck`, `bun run test` and `bun run 
 |---|---|---|
 | `.github/workflows/ci.yml` | `LINT_FLOOR` and a `floor` helper in "Check commit messages" | Gravlax's pre-commitlint history and Avaroha 1.x commits would fail the lint |
 | `.gitignore` | Block at the end: `.env`, `.env.*`, `.avaroha-wordmark.html` | Local secrets and scratch files from Avaroha 1.x |
+| `src/shared/trackers.ts` | `desigaane` (DG) tracker ID | DesiGaane |
+| `src/shared/types/config.ts`, `src/main/core/config/defaults.ts`, `src/shared/ipc.ts` | `appleMusic`, `tidal`, `qobuz` providers; DG in the config schema | Settings from 1.x |
+| `src/main/core/config/store.ts` | DG and the three providers in `normalizeTrackers` / `normalizeMetadataProviders` | Without them a load drops these settings and the next save deletes them |
+| `src/main/core/config/fields.ts` | DG and provider cases | Same fields as RED/OPS and Discogs |
+| `src/main/core/config/validate.ts` | Qobuz token required when Qobuz is on | Same rule as 1.x |
+| `src/shared/upload/naming.ts` | `FOLDER_KEYS` accepts `provider`, `bitDepth`, `sampleRate`, `bitDepthRate` | 1.x folder templates use them |
+| `src/renderer/src/components/TrackerIcon.tsx` | DG icon | DesiGaane |
+| Tests that list every tracker or build a whole config: `src/shared/__tests__/{trackers,ipc}.test.ts`, `src/shared/config/__tests__/{imageHosts,trackers}.test.ts`, `src/main/core/appdata/__tests__/uploadStats.test.ts`, `src/main/core/tools/trackers/__tests__/health.test.ts` | DG rows, provider fields | Follow the tracker and config changes |
 
 ## Upstream work to watch
 

@@ -42,7 +42,7 @@ describe('upload statistics storage', () => {
 
     const stats = await service.get()
     expect(stats.formats).toEqual({ source: 1, 'transcode-V0': 1 })
-    expect(stats.trackers).toEqual({ redacted: 2, orpheus: 1 })
+    expect(stats.trackers).toEqual({ redacted: 2, orpheus: 1, desigaane: 0 })
     expect(totalUploads(stats)).toBe(2)
     expect(changed).toHaveBeenCalledTimes(3)
 

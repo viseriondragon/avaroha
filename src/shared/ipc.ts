@@ -223,12 +223,15 @@ const configInput: z.ZodType<Config> = z.object({
     metaflac: z.string(),
     lame: z.string()
   }),
-  trackers: z.object({ redacted: trackerConfig, orpheus: trackerConfig }),
+  trackers: z.object({ redacted: trackerConfig, orpheus: trackerConfig, desigaane: trackerConfig }),
   metadataProviders: z.object({
     musicBrainz: z.object({ enabled: z.boolean() }),
     deezer: z.object({ enabled: z.boolean() }),
     bandcamp: z.object({ enabled: z.boolean() }),
     discogs: z.object({ enabled: z.boolean(), token: z.string() }),
+    appleMusic: z.object({ enabled: z.boolean() }),
+    tidal: z.object({ enabled: z.boolean() }),
+    qobuz: z.object({ enabled: z.boolean(), token: z.string() }),
     requestTimeoutSeconds: z.number()
   }),
   imageHosts: z.object({

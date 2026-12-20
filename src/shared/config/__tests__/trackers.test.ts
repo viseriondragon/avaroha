@@ -22,13 +22,17 @@ function cfgWithRedacted(tracker: TrackerConfig): Config {
     tools: { sox: '', flac: '', metaflac: '', lame: '' },
     trackers: {
       redacted: tracker,
-      orpheus: { ...emptyTracker }
+      orpheus: { ...emptyTracker },
+      desigaane: { ...emptyTracker }
     },
     metadataProviders: {
       musicBrainz: { enabled: true },
       deezer: { enabled: true },
       bandcamp: { enabled: true },
       discogs: { enabled: false, token: '' },
+      appleMusic: { enabled: true },
+      tidal: { enabled: true },
+      qobuz: { enabled: false, token: '' },
       requestTimeoutSeconds: 10
     },
     imageHosts: {

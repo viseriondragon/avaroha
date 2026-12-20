@@ -1,10 +1,11 @@
-export const UPLOAD_TRACKER_IDS = ['redacted', 'orpheus'] as const
+export const UPLOAD_TRACKER_IDS = ['redacted', 'orpheus', 'desigaane'] as const
 
 export type UploadTrackerId = (typeof UPLOAD_TRACKER_IDS)[number]
 
 export const TRACKER_INFO = {
   redacted: { name: 'Redacted', code: 'RED' },
-  orpheus: { name: 'Orpheus', code: 'OPS' }
+  orpheus: { name: 'Orpheus', code: 'OPS' },
+  desigaane: { name: 'DesiGaane', code: 'DG' }
 } as const satisfies Record<UploadTrackerId, { name: string; code: string }>
 
 export const TRACKER_AUTH_MODES = ['api', 'session'] as const

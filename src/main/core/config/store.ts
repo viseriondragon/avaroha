@@ -38,6 +38,19 @@ export function normalizeMetadataProviders(raw: unknown, base: Config['metadataP
     if (typeof discogs.enabled === 'boolean') next.discogs.enabled = discogs.enabled
     if (typeof discogs.token === 'string') next.discogs.token = discogs.token
   }
+  if (obj.appleMusic && typeof obj.appleMusic === 'object') {
+    const appleMusic = obj.appleMusic as Record<string, unknown>
+    if (typeof appleMusic.enabled === 'boolean') next.appleMusic.enabled = appleMusic.enabled
+  }
+  if (obj.tidal && typeof obj.tidal === 'object') {
+    const tidal = obj.tidal as Record<string, unknown>
+    if (typeof tidal.enabled === 'boolean') next.tidal.enabled = tidal.enabled
+  }
+  if (obj.qobuz && typeof obj.qobuz === 'object') {
+    const qobuz = obj.qobuz as Record<string, unknown>
+    if (typeof qobuz.enabled === 'boolean') next.qobuz.enabled = qobuz.enabled
+    if (typeof qobuz.token === 'string') next.qobuz.token = qobuz.token
+  }
   if (typeof obj.requestTimeoutSeconds === 'number') {
     next.requestTimeoutSeconds = obj.requestTimeoutSeconds
   }
@@ -62,6 +75,11 @@ export function normalizeTrackers(raw: unknown, base: Config['trackers']): Confi
     delete orpheus.passkey
     next.orpheus = { ...next.orpheus, ...orpheus }
   }
+  if (obj.desigaane && typeof obj.desigaane === 'object') {
+    const desigaane = { ...(obj.desigaane as Record<string, unknown>) }
+    delete desigaane.passkey
+    next.desigaane = { ...next.desigaane, ...desigaane }
+  }
 
   const hasLegacy =
     typeof obj.enabled === 'boolean' ||
@@ -69,7 +87,7 @@ export function normalizeTrackers(raw: unknown, base: Config['trackers']): Confi
     typeof obj.apiKey === 'string' ||
     typeof obj.sessionCookie === 'string'
 
-  if (hasLegacy && !obj.redacted && !obj.orpheus) {
+  if (hasLegacy && !obj.redacted && !obj.orpheus && !obj.desigaane) {
     const creds = {
       apiKey: typeof obj.apiKey === 'string' ? obj.apiKey : '',
       sessionCookie: typeof obj.sessionCookie === 'string' ? obj.sessionCookie : ''

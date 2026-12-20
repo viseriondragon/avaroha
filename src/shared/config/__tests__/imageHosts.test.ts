@@ -37,6 +37,14 @@ function baseConfig(overrides: Partial<Config> = {}): Config {
         apiKey: '',
         sessionCookie: '',
         coverImageHost: ''
+      },
+      desigaane: {
+        enabled: false,
+        siteUrl: '',
+        announceUrl: '',
+        apiKey: '',
+        sessionCookie: '',
+        coverImageHost: ''
       }
     },
     metadataProviders: {
@@ -44,6 +52,9 @@ function baseConfig(overrides: Partial<Config> = {}): Config {
       deezer: { enabled: true },
       bandcamp: { enabled: true },
       discogs: { enabled: false, token: '' },
+      appleMusic: { enabled: true },
+      tidal: { enabled: true },
+      qobuz: { enabled: false, token: '' },
       requestTimeoutSeconds: 10
     },
     imageHosts: {
@@ -166,6 +177,14 @@ describe('imageHosts', () => {
           apiKey: '',
           sessionCookie: '',
           coverImageHost: ''
+        },
+        desigaane: {
+          enabled: false,
+          siteUrl: '',
+          announceUrl: '',
+          apiKey: '',
+          sessionCookie: '',
+          coverImageHost: ''
         }
       }
     })
@@ -197,6 +216,14 @@ describe('imageHosts', () => {
           siteUrl: 'orpheus.example',
           announceUrl: 'announce.orpheus.example',
           apiKey: 'key',
+          sessionCookie: '',
+          coverImageHost: ''
+        },
+        desigaane: {
+          enabled: false,
+          siteUrl: '',
+          announceUrl: '',
+          apiKey: '',
           sessionCookie: '',
           coverImageHost: ''
         }
@@ -232,6 +259,14 @@ describe('imageHosts', () => {
           apiKey: '',
           sessionCookie: '',
           coverImageHost: 'redacted'
+        },
+        desigaane: {
+          enabled: false,
+          siteUrl: '',
+          announceUrl: '',
+          apiKey: '',
+          sessionCookie: '',
+          coverImageHost: ''
         }
       },
       imageHosts: {
@@ -258,6 +293,14 @@ describe('imageHosts', () => {
           coverImageHost: 'redacted'
         },
         orpheus: {
+          enabled: false,
+          siteUrl: '',
+          announceUrl: '',
+          apiKey: '',
+          sessionCookie: '',
+          coverImageHost: ''
+        },
+        desigaane: {
           enabled: false,
           siteUrl: '',
           announceUrl: '',

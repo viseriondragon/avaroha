@@ -3,10 +3,12 @@ import type { UploadTrackerId } from '@shared/types'
 import { trackerName } from '@shared/trackers'
 import redactedIcon from '../assets/trackers/redacted.png'
 import orpheusIcon from '../assets/trackers/orpheus.png'
+import desigaaneIcon from '../assets/trackers/desigaane.png'
 
 const ICONS: Record<UploadTrackerId, string> = {
   redacted: redactedIcon,
-  orpheus: orpheusIcon
+  orpheus: orpheusIcon,
+  desigaane: desigaaneIcon
 }
 
 export function trackerLabel(id: UploadTrackerId): string {

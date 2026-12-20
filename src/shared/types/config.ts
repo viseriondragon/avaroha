@@ -89,6 +89,9 @@ export interface MetadataProvidersConfig {
   deezer: MetadataProviderConfig
   bandcamp: MetadataProviderConfig
   discogs: DiscogsMetadataProviderConfig
+  appleMusic: MetadataProviderConfig
+  tidal: MetadataProviderConfig
+  qobuz: QobuzMetadataProviderConfig
   requestTimeoutSeconds: number
 }
 
@@ -97,6 +100,10 @@ export interface MetadataProviderConfig {
 }
 
 export interface DiscogsMetadataProviderConfig extends MetadataProviderConfig {
+  token: string
+}
+
+export interface QobuzMetadataProviderConfig extends MetadataProviderConfig {
   token: string
 }
 

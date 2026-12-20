@@ -81,7 +81,9 @@ describe('healthcheckTrackers', () => {
         detail: 'expired session'
       },
       { id: 'trackers:orpheus:api', status: 'disabled' },
-      { id: 'trackers:orpheus:session', status: 'disabled' }
+      { id: 'trackers:orpheus:session', status: 'disabled' },
+      { id: 'trackers:desigaane:api', status: 'disabled' },
+      { id: 'trackers:desigaane:session', status: 'disabled' }
     ])
     expect(calls).toHaveBeenCalledTimes(2)
 
@@ -103,7 +105,9 @@ describe('healthcheckTrackers', () => {
       { id: 'trackers:redacted:api', status: 'failing', detail: 'Missing API key' },
       { id: 'trackers:redacted:session', status: 'available' },
       { id: 'trackers:orpheus:api', status: 'disabled' },
-      { id: 'trackers:orpheus:session', status: 'disabled' }
+      { id: 'trackers:orpheus:session', status: 'disabled' },
+      { id: 'trackers:desigaane:api', status: 'disabled' },
+      { id: 'trackers:desigaane:session', status: 'disabled' }
     ])
     expect(calls).toHaveBeenCalledTimes(1)
   })

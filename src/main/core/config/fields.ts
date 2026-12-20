@@ -78,6 +78,18 @@ export function fieldValue(cfg: Config, section: SectionID, field: string): stri
           return c.orpheus.sessionCookie
         case 'orpheus.coverImageHost':
           return c.orpheus.coverImageHost
+        case 'desigaane.enabled':
+          return String(c.desigaane.enabled)
+        case 'desigaane.siteUrl':
+          return c.desigaane.siteUrl
+        case 'desigaane.announceUrl':
+          return c.desigaane.announceUrl
+        case 'desigaane.apiKey':
+          return c.desigaane.apiKey
+        case 'desigaane.sessionCookie':
+          return c.desigaane.sessionCookie
+        case 'desigaane.coverImageHost':
+          return c.desigaane.coverImageHost
       }
       break
     }
@@ -94,6 +106,14 @@ export function fieldValue(cfg: Config, section: SectionID, field: string): stri
           return String(c.discogs.enabled)
         case 'discogs.token':
           return c.discogs.token
+        case 'appleMusic.enabled':
+          return String(c.appleMusic.enabled)
+        case 'tidal.enabled':
+          return String(c.tidal.enabled)
+        case 'qobuz.enabled':
+          return String(c.qobuz.enabled)
+        case 'qobuz.token':
+          return c.qobuz.token
         case 'requestTimeoutSeconds':
           return String(c.requestTimeoutSeconds)
       }
@@ -279,10 +299,16 @@ export function setFieldString(cfg: Config, section: SectionID, field: string, v
       if (field === 'orpheus.apiKey') next.trackers.orpheus.apiKey = value
       if (field === 'orpheus.sessionCookie') next.trackers.orpheus.sessionCookie = value
       if (field === 'orpheus.coverImageHost') next.trackers.orpheus.coverImageHost = value
+      if (field === 'desigaane.siteUrl') next.trackers.desigaane.siteUrl = value
+      if (field === 'desigaane.announceUrl') next.trackers.desigaane.announceUrl = value
+      if (field === 'desigaane.apiKey') next.trackers.desigaane.apiKey = value
+      if (field === 'desigaane.sessionCookie') next.trackers.desigaane.sessionCookie = value
+      if (field === 'desigaane.coverImageHost') next.trackers.desigaane.coverImageHost = value
       sanitizeCoverImageHosts(next)
       break
     case 'metadataProviders':
       if (field === 'discogs.token') next.metadataProviders.discogs.token = value
+      if (field === 'qobuz.token') next.metadataProviders.qobuz.token = value
       break
     case 'imageHosts':
       if (field === 'thesungod.apiKey') next.imageHosts.thesungod.apiKey = value
@@ -375,6 +401,7 @@ export function setFieldBool(cfg: Config, section: SectionID, field: string, val
     case 'trackers':
       if (field === 'redacted.enabled') next.trackers.redacted.enabled = value
       if (field === 'orpheus.enabled') next.trackers.orpheus.enabled = value
+      if (field === 'desigaane.enabled') next.trackers.desigaane.enabled = value
       sanitizeCoverImageHosts(next)
       break
     case 'metadataProviders':
@@ -382,6 +409,9 @@ export function setFieldBool(cfg: Config, section: SectionID, field: string, val
       if (field === 'deezer.enabled') next.metadataProviders.deezer.enabled = value
       if (field === 'bandcamp.enabled') next.metadataProviders.bandcamp.enabled = value
       if (field === 'discogs.enabled') next.metadataProviders.discogs.enabled = value
+      if (field === 'appleMusic.enabled') next.metadataProviders.appleMusic.enabled = value
+      if (field === 'tidal.enabled') next.metadataProviders.tidal.enabled = value
+      if (field === 'qobuz.enabled') next.metadataProviders.qobuz.enabled = value
       break
     case 'imageHosts':
       if (field === 'thesungod.enabled') next.imageHosts.thesungod.enabled = value
@@ -464,6 +494,15 @@ export function cycleFieldEnum(cfg: Config, section: SectionID, field: FieldMeta
       return next
     }
     next.trackers.orpheus.coverImageHost = cycleOption(next.trackers.orpheus.coverImageHost, options)
+    return next
+  }
+  if (section === 'trackers' && field.name === 'desigaane.coverImageHost') {
+    const options = enabledImageHostOptions(next)
+    if (options.length === 0) {
+      next.trackers.desigaane.coverImageHost = ''
+      return next
+    }
+    next.trackers.desigaane.coverImageHost = cycleOption(next.trackers.desigaane.coverImageHost, options)
     return next
   }
   if (!field.options || field.options.length === 0) {

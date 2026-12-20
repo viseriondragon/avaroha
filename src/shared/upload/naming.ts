@@ -46,6 +46,7 @@ const LEGACY_FOLDER_KEYS = new Set(['groupYear', 'upc', 'encoding', 'releaseType
 const FOLDER_KEYS = new Set([
   'artists', 'albumArtist', 'title', 'year', 'editionTitle', 'label',
   'catNo', 'catNoOrUpc', 'source', 'format', 'hiRes',
+  'provider', 'bitDepth', 'sampleRate', 'bitDepthRate',
   ...LEGACY_FOLDER_KEYS
 ])
 
