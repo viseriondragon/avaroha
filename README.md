@@ -24,6 +24,8 @@ Avaroha prepares music releases for **RED**, **OPS**, and **DesiGaane**. It guid
 >
 > Credit for the application belongs to the Gravlax project. See [LICENSE](LICENSE) and [NOTICE](NOTICE).
 
+![Avaroha](assets/avaroha.png)
+
 ## Quick Start
 
 1. Download and open Avaroha from the [latest release](https://github.com/viseriondragon/avaroha/releases/latest).

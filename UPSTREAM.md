@@ -79,6 +79,7 @@ For the first release (2.0.0), `release-please-config.json` has `last-release-sh
 | `src/main/core/startup/preV2Backup.ts` | Copies a 1.x `config.json` to `config.pre-v2.json` once, before v2 rewrites it |
 | `src/main/core/config/__tests__/avaroha1Config.test.ts` | A 1.x config loads, validates, saves and reloads without losing a setting |
 | `src/renderer/src/assets/trackers/desigaane.png` | DesiGaane icon |
+| `assets/avaroha.png` | README screenshot |
 | `src/shared/upload/branding.ts` | The "Uploaded with Avaroha" credit line (logo + link) |
 | `src/renderer/src/assets/avaroha-logo.png`, `src/renderer/src/assets/fonts/rozha-one.woff2`, `src/renderer/src/assets/fonts/OFL.txt` | Sidebar logo, the अवरोह wordmark font and its licence |
 | `src/main/core/tools/trackers/desigaane.ts` | DesiGaane client: `token ` key prefix, 5 requests per 10 s, RED's release types |
