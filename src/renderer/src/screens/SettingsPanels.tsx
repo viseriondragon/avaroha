@@ -230,7 +230,7 @@ export function TrackersPanel(props: {
   onReveal: (field: string) => void
   onChange: (next: Config) => void
 }) {
-  const coverOptions = (): string[] => ['', ...enabledImageHostOptions(props.config)]
+  const coverOptions = (id: UploadTrackerId): string[] => ['', ...enabledImageHostOptions(props.config, id)]
 
   const updateTracker = (id: UploadTrackerId, changes: Partial<TrackerConfig>): void => {
     const next = structuredClone(props.config)
@@ -250,7 +250,7 @@ export function TrackersPanel(props: {
             <TrackerSectionBlock
               id={id}
               tracker={props.config.trackers[id]}
-              coverOptions={coverOptions()}
+              coverOptions={coverOptions(id)}
               issues={props.issues.filter((i) => i.field.startsWith(`${id}.`))}
               revealed={props.revealed}
               onReveal={props.onReveal}

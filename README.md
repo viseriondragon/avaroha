@@ -1,36 +1,71 @@
-# Gravlax
+<p align="center">
+  <img src="resources/icon.png" alt="Avaroha" width="128" height="128">
+</p>
 
-Gravlax prepares music releases for RED/OPS. It guides each
-release through file checks, spectrals, metadata, tags, transcodes, upload, and
-seeding.
+<h1 align="center">Avaroha</h1>
 
-![Gravlax demo](assets/gravlax.gif)
+<p align="center">
+  Prepare, check, transcode, upload, and seed music releases for RED, OPS, and DesiGaane.
+</p>
 
-## Quick start
+<p align="center">
+  <img src="https://img.shields.io/badge/Node.js-24-339933?logo=node.js&logoColor=white">
+  <img src="https://img.shields.io/badge/Bun-runtime-000000?logo=bun&logoColor=white">
+  <img src="https://img.shields.io/badge/macOS-supported-000000?logo=apple&logoColor=white">
+  <img src="https://img.shields.io/badge/Windows-supported-0078D4?logo=windows&logoColor=white">
+  <img src="https://img.shields.io/badge/Linux-supported-FCC624?logo=linux&logoColor=black">
+</p>
 
-1. Download and open Gravlax from the [latest release](https://github.com/gravlax7/gravlax/releases).
-2. Install the required command-line tools listed below. Put them on your `PATH`,
-   or set their paths in **Settings → Tools**.
-3. Open **Settings** and set up your folders, a tracker, and an image host. Then
-   open **Healthchecks** and fix any items marked missing or failing.
-4. Choose a release folder from the start screen and work through the seven
-   steps.
+Avaroha prepares music releases for **RED**, **OPS**, and **DesiGaane**. It guides each release through file checks, spectrals, metadata, tags, transcodes, upload, and seeding.
 
-## Supported services
+> **Avaroha** is built on [Gravlax](https://github.com/gravlax7/gravlax) by gravlax7 (MIT) and follows its changes.
+>
+> It adds **DesiGaane (DG)** as a third tracker, a **Crosspost** mode for reposting a release between RED, OPS, and DG (inspired by [RedCurry](https://gitlab.com/_mclovin/redcurry/)), the Apple Music, Tidal, and Qobuz metadata providers, CD scans, and provider and bit-depth tokens for folder names.
+>
+> Credit for the application belongs to the Gravlax project. See [LICENSE](LICENSE) and [NOTICE](NOTICE).
 
-| Type | Supported services |
-| --- | --- |
-| Image hosts | Ra (thesungod), ImgBB, catbox, PTScreens, and the Redacted image host |
-| Metadata providers | MusicBrainz, Deezer, Bandcamp, and Discogs |
-| Torrent clients | qBittorrent |
+## Quick Start
 
-Only ImgBB, Catbox & PTScreens can be used for spectral uploads.
+1. Download and open Avaroha from the [latest release](https://github.com/viseriondragon/avaroha/releases/latest).
+2. Install the required command-line tools listed below. Put them on your `PATH`, or set their paths in **Settings → Tools**.
+3. Open **Settings** and configure your folders, at least one tracker, and an image host. Use the **Test** buttons to check each connection.
+4. Open **Healthchecks** and fix any items marked as missing or failing.
+5. Choose a release folder from the start screen and work through the seven steps.
 
-Feel free to request support for more image hosts, metadata providers, or torrent clients.
+### Upgrading from Avaroha 1.x
 
-## Required external tools
+Install 2.x over 1.x. Your settings and unfinished uploads are kept. On the first start, Avaroha saves a copy of your old settings as `config.pre-v2.json` next to `config.json`.
 
-Install these tools and make sure Gravlax can find them:
+The smoked-salmon settings importer has been removed.
+
+## Supported Services
+
+| Type                   | Supported services |
+| ---------------------- | ------------------ |
+| **Trackers**           | Redacted (RED), Orpheus (OPS), DesiGaane (DG) |
+| **Image hosts**        | Ra (thesungod), ImgBB, Catbox, PTScreens, Redacted Image Host |
+| **Metadata providers** | MusicBrainz, Deezer, Bandcamp, Discogs, Apple Music, Tidal, Qobuz |
+| **Torrent clients**    | qBittorrent |
+
+> **Note:** Only **ImgBB**, **Catbox**, and **PTScreens** can host spectrals and CD scans. The **Redacted Image Host** can host covers for RED uploads only.
+
+> **Tidal and Qobuz** have no public API. Avaroha uses the credentials of their own web players, so either may stop working without notice. Qobuz also needs the auth token of your own Qobuz account.
+
+Feel free to request support for additional image hosts, metadata providers, or torrent clients.
+
+## Crosspost
+
+**Crosspost** reposts a release that is already on one tracker to another:
+
+1. Pick the source and target trackers and paste the source torrent link or ID.
+2. Review the release. Avaroha looks for a matching group on the target and preselects it when the title and year match.
+3. Edit the release type and description if needed, then upload.
+
+Avaroha uploads the source torrent with the target's announce URL and source flag, so the files are exactly the source torrent's. A credit line naming the original uploader is added above the description. If qBittorrent already seeds the source torrent, Avaroha can add the new one next to it.
+
+## Required External Tools
+
+Install these tools and make sure Avaroha can find them:
 
 | Tool | Supported version | Used for |
 | --- | --- | --- |
@@ -38,20 +73,13 @@ Install these tools and make sure Gravlax can find them:
 | FLAC tools (`flac` and `metaflac`, installed together) | 1.5.0 or newer | FLAC checks, decoding, and tags |
 | LAME | 3.100 or newer | MP3 encoding |
 
-Gravlax requires FLAC 1.5.0 because its safe tag and cover-art workflow uses
-`metaflac` features added in that release. FLAC 1.3.1 is not supported. Other
-older SoX and LAME releases may work, but they are not part of the supported
-set.
+Avaroha requires FLAC 1.5.0 because its tag and cover-art workflow uses `metaflac` features added in that release. Other older SoX and LAME releases may work, but they are not part of the supported set.
 
-Leave a tool path blank in **Settings → Tools** to let Gravlax search your
-`PATH` and common install locations. Healthcheck shows the executable path and
-version it found. If a tool is too old, update it or select a newer executable
-in **Settings → Tools**.
+Leave a tool path blank in **Settings → Tools** to let Avaroha search your `PATH` and common install locations. Healthchecks show the executable path and version it found.
 
 ### Windows
 
-[Scoop](https://scoop.sh) is recommended for installing command-line tools on
-Windows. Open a regular PowerShell window and run:
+[Scoop](https://scoop.sh) is recommended. Open a regular PowerShell window and run:
 
 ```powershell
 Set-ExecutionPolicy -ExecutionPolicy RemoteSigned -Scope CurrentUser
@@ -59,82 +87,98 @@ Invoke-RestMethod -Uri https://get.scoop.sh | Invoke-Expression
 scoop install sox flac lame
 ```
 
-Restart Gravlax after installing the tools. If it cannot find a tool, check
-that its install folder is on `PATH`, or set the tool path in **Settings →
-Tools**.
+Restart Avaroha after installing the tools.
 
 ### macOS
 
-[Homebrew](https://brew.sh) is recommended for installing the required tools. If
-Homebrew is not installed, open Terminal and run its installer:
-
-```sh
-/bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
-```
-
-Then install the tools:
+[Homebrew](https://brew.sh) is recommended:
 
 ```sh
 brew install sox flac lame
 ```
 
-You might need to restart Gravlax. If needed, set the tool paths in **Settings → Tools**.
-
 ### Linux
 
-On Debian or Ubuntu, install the tools with:
+On Debian or Ubuntu:
 
 ```sh
 sudo apt update
 sudo apt install sox libsox-fmt-all flac lame
 ```
 
-On Arch Linux, use:
+On Arch Linux:
 
 ```sh
 sudo pacman -S sox flac lame
 ```
 
-Some older Linux releases package FLAC 1.4 or earlier. Run `flac --version`
-after installation. If it reports a version below 1.5.0, install a current
-package from your distribution or from the [FLAC project](https://xiph.org/flac/download.html).
+Run `flac --version` afterwards. If it reports a version below **1.5.0**, install a current package from your distribution or from the [FLAC project](https://xiph.org/flac/download.html).
 
-## Important settings
+## Important Settings
 
-- **Directories:** Set **Source** to the folder that holds releases before you
-  upload them. Set **Torrents** if you want to keep created torrent files, and
-  **Seeding** when you seed with a local client.
-- **Trackers:** Site and announce URLs are not included in the application's code. You have to add them in Settings.
-  Enable each tracker you use and enter an API key and session cookie. Both are required for Gravlax to work properly.
-- **Image Hosts:** Enable an image host and add its API key where needed. Pick
-  the host for spectrals and each tracker. Enabling Redacted also offers its
-  image host for that tracker's cover.
-  Redacted Image Host and Ra cannot be used for spectral uploads.
-- **Torrent Client:** Set this up if you seed through qBittorrent's Web UI.
-- **Seedbox:** Turn this on only when you want Gravlax to send release folders
-  over SFTP before it adds the torrent.
-- **Metadata Providers:** MusicBrainz, Deezer, and Bandcamp are on by default.
-  To search Discogs, enable it and add a personal access token. Direct Discogs
-  release URLs also work while its search is disabled.
+### Directories
 
-Use **Healthchecks** after any change. Gravlax is ready when it reports that the
-required tools, at least one image host, and every enabled tracker are available.
+Set **Source** to the folder containing releases before upload, **Torrents** to keep the `.torrent` files Avaroha creates, and **Seeding** when you seed with a local torrent client.
 
-## AI disclaimer
+Avaroha works on a copy of each release in its workspace folder. You can move the workspace to a new or empty folder of your choice.
 
-Parts of Gravlax's code and documentation were created with the help of AI
-tools. The maintainers review and test these contributions, but they may still
-contain errors. Please report any issues you find.
+### Trackers
+
+Site and announce addresses are **not included in Avaroha's source code**. Enter them in **Settings → Trackers**, with your **API key** and **session cookie**. Both are required. Use **Test** to check them.
+
+### Image Hosts
+
+Enable at least one image host and add its API key where needed. Pick the host for spectrals and the cover host for each tracker. With RED set up, the Redacted Image Host becomes available for RED covers.
+
+### Torrent Client
+
+Set this up to seed through the **qBittorrent Web UI**.
+
+### Seedbox
+
+Turn this on to send release folders to a seedbox over **SFTP** before adding the torrent. Avaroha can sign in with an SSH agent, a password, or a private key. The seedbox must already be in your `~/.ssh/known_hosts` file; connect once with `ssh` to add it.
+
+### Metadata Providers
+
+MusicBrainz, Deezer, Bandcamp, Apple Music, and Tidal are on by default and need no setup. To search **Discogs**, enable it and add a personal access token; direct Discogs links work without it. To search **Qobuz**, enable it and add your Qobuz auth token.
+
+### Folder Names
+
+The release folder template can use, among others:
+
+| Field | Example |
+| --- | --- |
+| `{provider}` | Apple Music (picked on the File checks step for WEB releases) |
+| `{bitDepth}`, `{sampleRate}` | 24, 96 |
+| `{bitDepthRate}` | 24Bit-96-kHz |
+
+Empty fields inside `{…}` groups close up, so `{{{label}, {provider}, {bitDepthRate}, {source}}}` never leaves `, ,` behind. Transcodes swap `24Bit-96-kHz` for the new bit depth and rate, or for the MP3 bitrate.
+
+### Descriptions
+
+The album, release, and transcode descriptions come from editable templates in **Settings → Description templates**, with a preview. CD scans, from a `scans` folder in the release or added on the Spectrals step, fill `{{ scans }}`. The "Uploaded with Avaroha" footer can be turned off there.
+
+## Healthchecks
+
+Run **Healthchecks** after changing your configuration. Avaroha is ready when the required tools, at least one image host, and every enabled tracker are available.
+
+## AI Disclaimer
+
+Parts of Avaroha's code and documentation were created with the help of **Claude Code**. The maintainers review and test these contributions, but they may still contain errors. Please report any issues you find.
 
 ## Development
 
-This repo targets Node.js 24 for local tools and CI. Bun runs the project
-scripts, so install Bun as well. See [CONTRIBUTING.md](CONTRIBUTING.md) before
-opening a pull request.
+This repository targets **Node.js 24**, and [Bun](https://bun.sh/) runs the project scripts. See [CONTRIBUTING.md](CONTRIBUTING.md) before opening a pull request, and [UPSTREAM.md](UPSTREAM.md) before changing a file that came from Gravlax.
 
 ```bash
 bun install
 bun run dev
+```
+
+To create a small synthetic FLAC release in `testfiles/` for manual testing:
+
+```bash
+bun run fixture:tagging
 ```
 
 ### Test
@@ -143,6 +187,10 @@ bun run dev
 bun run test
 bun run typecheck
 ```
+
+### Commits and Releases
+
+Commit messages follow [Conventional Commits](https://www.conventionalcommits.org/); a hook checks them. Releases are prepared by release-please from those messages: merging its release pull request tags the version and builds the installers.
 
 ### Package
 

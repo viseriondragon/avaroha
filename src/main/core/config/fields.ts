@@ -479,7 +479,7 @@ export function cycleFieldEnum(cfg: Config, section: SectionID, field: FieldMeta
     return next
   }
   if (section === 'trackers' && field.name === 'redacted.coverImageHost') {
-    const options = enabledImageHostOptions(next)
+    const options = enabledImageHostOptions(next, 'redacted')
     if (options.length === 0) {
       next.trackers.redacted.coverImageHost = ''
       return next
@@ -488,7 +488,7 @@ export function cycleFieldEnum(cfg: Config, section: SectionID, field: FieldMeta
     return next
   }
   if (section === 'trackers' && field.name === 'orpheus.coverImageHost') {
-    const options = enabledImageHostOptions(next)
+    const options = enabledImageHostOptions(next, 'orpheus')
     if (options.length === 0) {
       next.trackers.orpheus.coverImageHost = ''
       return next
@@ -497,7 +497,7 @@ export function cycleFieldEnum(cfg: Config, section: SectionID, field: FieldMeta
     return next
   }
   if (section === 'trackers' && field.name === 'desigaane.coverImageHost') {
-    const options = enabledImageHostOptions(next)
+    const options = enabledImageHostOptions(next, 'desigaane')
     if (options.length === 0) {
       next.trackers.desigaane.coverImageHost = ''
       return next

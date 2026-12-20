@@ -116,6 +116,10 @@ Then install dependencies, run `bun run typecheck`, `bun run test` and `bun run 
 | `src/shared/ipc.ts`, `src/main/ipc.ts`, `src/main/index.ts`, `src/preload/index.ts`, `src/shared/__tests__/ipc.test.ts` | `crosspost:preview` / `crosspost:submit` and the `CrosspostService` | Crosspost |
 | `src/renderer/src/App.tsx` | Crosspost screen and nav button | Crosspost |
 | `src/renderer/src/screens/upload/steps/UploadStep.tsx` | `BbcodeDescriptionField` exported | Reused by the Crosspost screen |
+| `src/shared/config/imageHosts.ts` and callers (`src/main/core/config/{validate,fields}.ts`, `src/shared/upload/validation.ts`, `src/main/core/uploadflow/uploadReport.ts`, `src/renderer/src/screens/SettingsPanels.tsx`) | `enabledImageHostOptions` / `isValidCoverImageHost` take the tracker; the Redacted host is offered to RED only | Decision D3 |
+| `src/main/core/config/__tests__/config.test.ts`, `src/shared/config/__tests__/imageHosts.test.ts` | OPS and DG may not use the Redacted host | Decision D3 |
+| `README.md` | Avaroha's README | Avaroha's features and install |
+| `assets/gravlax.gif` | Removed | Shows Gravlax branding |
 | Tests that pin the default templates: `src/shared/upload/__tests__/releaseDescription.test.ts`, `src/main/core/tools/{upload,transcode}/__tests__/descriptions.test.ts`, `src/main/core/uploadflow/__tests__/uploadReport.test.ts` | Combined "More info" line, hidden transcode source | Follow the Avaroha defaults |
 | `src/main/core/startup/tasks.ts` | `backup-pre-v2-config` task, first in the list | Runs before anything can rewrite the config |
 | `src/main/core/appdata/workspace.ts`, `src/main/core/fileChecks/structure.ts` | `.avaroha-*` file names | See "Names kept" above |

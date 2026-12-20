@@ -240,7 +240,7 @@ export class CrosspostService {
   private async rehostCover(cfg: Config, targetId: UploadTrackerId, coverUrl: string, warnings: string[]): Promise<string> {
     if (!coverUrl) return coverUrl
     const host = cfg.trackers[targetId].coverImageHost.trim()
-    if (!isCoverImageHostId(host) || !isValidCoverImageHost(cfg, host)) {
+    if (!isCoverImageHostId(host) || !isValidCoverImageHost(cfg, host, targetId)) {
       warnings.push(`${trackerName(targetId)} has no cover image host in Settings, so the source cover is linked.`)
       return coverUrl
     }

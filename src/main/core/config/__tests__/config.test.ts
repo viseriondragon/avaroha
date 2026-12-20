@@ -700,7 +700,7 @@ describe('config', () => {
     ).toBe(true)
   })
 
-  it('accepts redacted cover image host for orpheus', () => {
+  it('keeps the redacted cover image host for RED covers only', () => {
     let cfg = defaultConfig()
     cfg = {
       ...cfg,
@@ -732,7 +732,10 @@ describe('config', () => {
     const issues = validate(cfg)
     expect(
       issues.some((i) => i.section === 'trackers' && i.field === 'orpheus.coverImageHost')
-    ).toBe(false)
+    ).toBe(true)
+    cfg.trackers.orpheus.coverImageHost = ''
+    cfg.trackers.redacted.coverImageHost = 'redacted'
+    expect(validate(cfg).some((i) => i.field.endsWith('.coverImageHost'))).toBe(false)
   })
 
   it('clears the redacted cover host when the tracker is turned off', () => {

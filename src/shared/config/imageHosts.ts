@@ -4,7 +4,7 @@ import {
   type CoverImageHostId
 } from '@shared/types/config'
 import { canEnableRedactedImageHost } from '@shared/config/trackers'
-import { UPLOAD_TRACKER_IDS } from '@shared/trackers'
+import { UPLOAD_TRACKER_IDS, type UploadTrackerId } from '@shared/trackers'
 
 const SPECTRAL_UPLOAD_HOSTS = new Set(['imgbb', 'catbox', 'ptscreens'])
 const COVER_IMAGE_HOSTS = new Set<CoverImageHostId>(COVER_IMAGE_HOST_IDS)
@@ -17,13 +17,14 @@ export function isCoverImageHostId(host: string): host is CoverImageHostId {
   return COVER_IMAGE_HOSTS.has(host as CoverImageHostId)
 }
 
-export function enabledImageHostOptions(cfg: Config): string[] {
+/** With a tracker, only the hosts its covers may use: the Redacted host is for RED alone. */
+export function enabledImageHostOptions(cfg: Config, trackerId?: UploadTrackerId): string[] {
   const options: string[] = []
   if (cfg.imageHosts.thesungod.enabled) options.push('thesungod')
   if (cfg.imageHosts.imgbb.enabled) options.push('imgbb')
   if (cfg.imageHosts.catbox.enabled) options.push('catbox')
   if (cfg.imageHosts.ptscreens.enabled) options.push('ptscreens')
-  if (canEnableRedactedImageHost(cfg)) options.push('redacted')
+  if (canEnableRedactedImageHost(cfg) && (trackerId ?? 'redacted') === 'redacted') options.push('redacted')
   return options
 }
 
@@ -31,13 +32,13 @@ export function enabledSpectralImageHostOptions(cfg: Config): string[] {
   return enabledImageHostOptions(cfg).filter(supportsSpectralUpload)
 }
 
-export function isValidCoverImageHost(cfg: Config, host: string): boolean {
-  return host === '' || enabledImageHostOptions(cfg).includes(host)
+export function isValidCoverImageHost(cfg: Config, host: string, trackerId?: UploadTrackerId): boolean {
+  return host === '' || enabledImageHostOptions(cfg, trackerId).includes(host)
 }
 
 export function sanitizeCoverImageHosts(cfg: Config): void {
   for (const id of UPLOAD_TRACKER_IDS) {
-    if (!isValidCoverImageHost(cfg, cfg.trackers[id].coverImageHost)) {
+    if (!isValidCoverImageHost(cfg, cfg.trackers[id].coverImageHost, id)) {
       cfg.trackers[id].coverImageHost = ''
     }
   }

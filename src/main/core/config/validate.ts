@@ -31,7 +31,7 @@ export function validate(cfg: Config): ValidationIssue[] {
     validateTracker(cfg.trackers[trackerId], trackerId, trackerName(trackerId), add)
   }
   for (const id of UPLOAD_TRACKER_IDS) {
-    if (!isValidCoverImageHost(cfg, cfg.trackers[id].coverImageHost)) {
+    if (!isValidCoverImageHost(cfg, cfg.trackers[id].coverImageHost, id)) {
       add(
         'trackers',
         `${id}.coverImageHost`,

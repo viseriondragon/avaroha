@@ -241,6 +241,27 @@ describe('imageHosts', () => {
     expect(isValidCoverImageHost(cfg, 'ptscreens')).toBe(false)
   })
 
+  it('offers the redacted host only for RED covers', () => {
+    const cfg = baseConfig()
+    cfg.trackers.redacted = {
+      ...cfg.trackers.redacted,
+      enabled: true,
+      siteUrl: 'redacted.example',
+      announceUrl: 'announce.redacted.example',
+      apiKey: 'key'
+    }
+    cfg.imageHosts.catbox.enabled = true
+    expect(enabledImageHostOptions(cfg, 'redacted')).toEqual(['catbox', 'redacted'])
+    expect(enabledImageHostOptions(cfg, 'orpheus')).toEqual(['catbox'])
+    expect(enabledImageHostOptions(cfg, 'desigaane')).toEqual(['catbox'])
+
+    cfg.trackers.desigaane.coverImageHost = 'redacted'
+    cfg.trackers.redacted.coverImageHost = 'redacted'
+    sanitizeCoverImageHosts(cfg)
+    expect(cfg.trackers.desigaane.coverImageHost).toBe('')
+    expect(cfg.trackers.redacted.coverImageHost).toBe('redacted')
+  })
+
   it('clears invalid cover image hosts', () => {
     const cfg = baseConfig({
       trackers: {
