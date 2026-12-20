@@ -85,8 +85,8 @@ For the first release (2.0.0), `release-please-config.json` has `last-release-sh
 | `src/main/core/tools/trackers/uploadRecovery.ts`, `src/main/core/tools/trackers/__tests__/uploadRecovery.test.ts` | Duplicate-safe uploads: hash lookup, one POST, recheck after an unclear result; retries keep the first piece length |
 | `src/shared/upload/namingTokens.ts`, `src/shared/upload/__tests__/namingTokens.test.ts` | `{provider}`, `{bitDepth}`, `{sampleRate}`, `{bitDepthRate}`; transcode names swap `24Bit-96-kHz`-style tokens; empty fields close up inside `{…}` |
 | `src/renderer/src/screens/upload/steps/ProviderPicker.tsx` | WEB provider picker on File checks |
-| `src/main/core/tools/metadata/{appleMusic,tidal,qobuz}.ts`, `src/main/core/tools/metadata/__tests__/storeProviders.test.ts` | Apple Music (iTunes API), Tidal and Qobuz (web-player credentials) metadata providers |
-| `src/renderer/src/assets/providers/{apple-music,tidal,qobuz}.svg` | Their icons |
+| `src/main/core/tools/metadata/{appleMusic,qobuz}.ts`, `src/main/core/tools/metadata/__tests__/storeProviders.test.ts` | Apple Music (iTunes API) and Qobuz (web-player app ID + the user's token) metadata providers |
+| `src/renderer/src/assets/providers/{apple-music,qobuz}.svg` | Their icons |
 | `src/shared/upload/scans.ts`, `src/main/core/uploadflow/scans.ts`, `src/main/core/tools/upload/{scanFiles,scanHosting}.ts`, `src/renderer/src/screens/upload/steps/ScansSection.tsx`, tests `src/shared/upload/__tests__/scans.test.ts`, `src/main/core/uploadflow/__tests__/scans.test.ts`, `src/main/core/tools/upload/__tests__/scanFiles.test.ts` | CD scans: a `scans` folder plus hand-picked images, hosted at submit into `{{ scans }}` |
 | `src/shared/upload/avarohaTemplates.ts` | Avaroha's default release and transcode templates |
 | `src/main/core/tools/upload/coverFingerprint.ts`, `src/main/core/uploadflow/__tests__/coverFingerprint.test.ts` | Size and modification time of the cover file |
@@ -100,7 +100,7 @@ For the first release (2.0.0), `release-please-config.json` has `last-release-sh
 | `.github/workflows/ci.yml` | `LINT_FLOOR` and a `floor` helper in "Check commit messages" | Gravlax's pre-commitlint history and Avaroha 1.x commits would fail the lint |
 | `.gitignore` | Block at the end: `.env`, `.env.*`, `.avaroha-wordmark.html` | Local secrets and scratch files from Avaroha 1.x |
 | `src/shared/trackers.ts` | `desigaane` (DG) tracker ID | DesiGaane |
-| `src/shared/types/config.ts`, `src/main/core/config/defaults.ts`, `src/shared/ipc.ts` | `appleMusic`, `tidal`, `qobuz` providers; DG in the config schema | Settings from 1.x |
+| `src/shared/types/config.ts`, `src/main/core/config/defaults.ts`, `src/shared/ipc.ts` | `appleMusic`, `qobuz` providers; DG in the config schema | Settings from 1.x |
 | `src/main/core/config/store.ts` | DG and the three providers in `normalizeTrackers` / `normalizeMetadataProviders` | Without them a load drops these settings and the next save deletes them |
 | `src/main/core/config/fields.ts` | DG and provider cases | Same fields as RED/OPS and Discogs |
 | `src/main/core/config/validate.ts` | Qobuz token required when Qobuz is on | Same rule as 1.x |
@@ -109,10 +109,10 @@ For the first release (2.0.0), `release-please-config.json` has `last-release-sh
 | `src/shared/types/upload.ts`, `src/main/core/uploadflow/{state,snapshot}.ts`, `src/shared/ipc.ts`, `src/main/ipc.ts`, `src/preload/index.ts`, `src/main/services/uploadSession.ts` | Optional `provider` in the draft and snapshot; `setProvider` | WEB provider picker |
 | `src/main/services/{uploadSession,uploadSessionFileChanges}.ts`, `src/renderer/src/screens/upload/steps/TagsStep.tsx` | Pass `provider` to `buildFilesRenamePlan` | `{provider}` in folder names |
 | `src/renderer/src/screens/upload/steps/FileChecksStep.tsx` | Shows `ProviderPicker` for WEB releases | WEB provider picker |
-| `src/main/core/tools/metadata/providers.ts` | Registers Apple Music, Tidal and Qobuz | Metadata providers from 1.x |
-| `src/main/core/tools/metadata/bandcamp.ts` | `isOtherProviderHost` also excludes Apple, Tidal and Qobuz hosts | Bandcamp claimed their `/album/<slug>` links |
+| `src/main/core/tools/metadata/providers.ts` | Registers Apple Music and Qobuz | Metadata providers from 1.x |
+| `src/main/core/tools/metadata/bandcamp.ts` | `isOtherProviderHost` also excludes Apple, Tidal and Qobuz hosts (Tidal links are then unsupported) | Bandcamp claimed their `/album/<slug>` links |
 | `src/shared/upload/albumDescription.ts` | `KNOWN_PROVIDERS` recognises Apple Music links | Source label in descriptions |
-| `src/renderer/src/screens/SettingsPanels.tsx`, `src/shared/config/sections.ts` | Apple Music, Tidal, Qobuz toggles and the Qobuz token field | Settings |
+| `src/renderer/src/screens/SettingsPanels.tsx`, `src/shared/config/sections.ts` | Apple Music and Qobuz toggles and the Qobuz token field | Settings |
 | `src/renderer/src/components/ProviderIcon.tsx`, `src/renderer/src/assets/providers/{musicbrainz,deezer,bandcamp}.{png→svg}` | Avaroha's SVG icon set for all seven providers (Gravlax's Discogs SVG kept) | One icon style |
 | `src/main/core/tools/metadata/__tests__/discogs.test.ts` | Provider list includes the three new providers | Follows the registration |
 | `src/renderer/src/screens/SettingsPanels.tsx` (`RELEASE_FOLDER_FIELDS`), `src/shared/config/sections.ts` | The four Avaroha folder fields in the field chips and help | They can be inserted like the others |
@@ -168,5 +168,5 @@ Unmerged Gravlax branches seen on 2026-12-19: `server-mode`, `vinyl-support`. Ex
 
 ## Not taken from Avaroha 1.x
 
-The smoked-salmon importer (Gravlax removed it too), `soxPath.ts` (superseded by Gravlax's
+The Tidal metadata provider (Tidal refuses the public web-player token since December 2026), the smoked-salmon importer (Gravlax removed it too), `soxPath.ts` (superseded by Gravlax's
 stdin approach), the tracker-side BBCode preview, and 1.x's renamed internal names.

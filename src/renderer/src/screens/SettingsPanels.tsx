@@ -601,13 +601,6 @@ export function MetadataProvidersPanel(props: {
           onChange={(enabled) => props.onChange({ ...props.config, appleMusic: { enabled } })}
         />
 
-        <ToggleField
-          on={props.config.tidal.enabled}
-          icon={<ProviderIcon provider="tidal" size={16} />}
-          label="Tidal"
-          onChange={(enabled) => props.onChange({ ...props.config, tidal: { enabled } })}
-        />
-
         <div class="flex flex-col gap-3 min-w-0">
           <ToggleField
             on={props.config.qobuz.enabled}

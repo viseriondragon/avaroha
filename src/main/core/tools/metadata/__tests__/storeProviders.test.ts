@@ -3,7 +3,6 @@ import { defaultConfig } from '@main/core/config/defaults'
 import { createAppleMusicProvider } from '../appleMusic'
 import { createQobuzProvider } from '../qobuz'
 import { resolveMetadataUrl } from '../search'
-import { createTidalProvider } from '../tidal'
 
 afterEach(() => {
   vi.unstubAllGlobals()
@@ -91,33 +90,6 @@ describe('Apple Music provider', () => {
   })
 })
 
-describe('Tidal provider', () => {
-  const provider = createTidalProvider(5000)
-
-  it('searches with the web-player token and maps the album with its tracks', async () => {
-    const fetchMock = stubRoutes({
-      '/search': { albums: { items: [{ id: 95632478, title: 'Brahmastra', artists: [{ name: 'Pritam' }], releaseDate: '2022-09-09', numberOfTracks: 2 }] } },
-      '/albums/95632478/tracks': { items: [{ title: 'Kesariya', trackNumber: 1, volumeNumber: 1, artists: [{ name: 'Arijit Singh' }] }, { title: 'Deva Deva', trackNumber: 2, volumeNumber: 1, artists: [{ name: 'Pritam' }] }] },
-      '/albums/95632478': { id: 95632478, title: 'Brahmastra', artists: [{ name: 'Pritam' }], releaseDate: '2022-09-09', copyright: '℗ 2022 Sony Music', upc: '196589000001', numberOfTracks: 2, cover: 'aa-bb-cc' }
-    })
-
-    const results = await provider.searchReleases('Brahmastra', 10)
-    expect(results.map((result) => result.id)).toEqual([95632478])
-    expect(new Headers(fetchMock.mock.calls[0]?.[1]?.headers).get('x-tidal-token')).toBeTruthy()
-
-    const release = provider.mapRelease(await provider.fetchData('', '95632478'), 'https://tidal.com/browse/album/95632478')
-    expect(release).toMatchObject({
-      title: 'Brahmastra',
-      year: '2022',
-      upc: '196589000001',
-      cover: 'https://resources.tidal.com/images/aa/bb/cc/1280x1280.jpg',
-      trackCount: 2,
-      comment: 'Tidal'
-    })
-    expect(release.tracks?.map((track) => track.title)).toEqual(['Kesariya', 'Deva Deva'])
-  })
-})
-
 describe('Qobuz provider', () => {
   it('needs the account token before any request', async () => {
     const fetchMock = stubRoutes({})
@@ -163,9 +135,6 @@ describe('release URL routing', () => {
   it.each([
     ['https://music.apple.com/in/album/laila-majnu/1440857781', 'Apple Music', '1440857781'],
     ['https://music.apple.com/album/1440857781', 'Apple Music', '1440857781'],
-    ['https://tidal.com/album/95632478', 'Tidal', '95632478'],
-    ['https://listen.tidal.com/album/95632478', 'Tidal', '95632478'],
-    ['https://tidal.com/browse/album/95632478', 'Tidal', '95632478'],
     ['https://open.qobuz.com/album/q1a2b3', 'Qobuz', 'q1a2b3'],
     ['https://www.qobuz.com/in-en/album/rockstar-a-r-rahman/q1a2b3', 'Qobuz', 'q1a2b3'],
     ['https://artist.bandcamp.com/album/name', 'Bandcamp', undefined]
@@ -173,5 +142,9 @@ describe('release URL routing', () => {
     const result = resolveMetadataUrl(defaultConfig(), url)
     expect(result).toMatchObject({ ok: true, selection: { provider } })
     if (releaseId && result.ok) expect(result.selection.releaseId).toContain(releaseId)
+  })
+
+  it('refuses Tidal links instead of sending them to Bandcamp', () => {
+    expect(resolveMetadataUrl(defaultConfig(), 'https://tidal.com/album/95632478')).toMatchObject({ ok: false })
   })
 })

@@ -236,7 +236,6 @@ const configInput: z.ZodType<Config> = z.object({
     bandcamp: z.object({ enabled: z.boolean() }),
     discogs: z.object({ enabled: z.boolean(), token: z.string() }),
     appleMusic: z.object({ enabled: z.boolean() }),
-    tidal: z.object({ enabled: z.boolean() }),
     qobuz: z.object({ enabled: z.boolean(), token: z.string() }),
     requestTimeoutSeconds: z.number()
   }),

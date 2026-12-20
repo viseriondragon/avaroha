@@ -108,8 +108,6 @@ export function fieldValue(cfg: Config, section: SectionID, field: string): stri
           return c.discogs.token
         case 'appleMusic.enabled':
           return String(c.appleMusic.enabled)
-        case 'tidal.enabled':
-          return String(c.tidal.enabled)
         case 'qobuz.enabled':
           return String(c.qobuz.enabled)
         case 'qobuz.token':
@@ -410,7 +408,6 @@ export function setFieldBool(cfg: Config, section: SectionID, field: string, val
       if (field === 'bandcamp.enabled') next.metadataProviders.bandcamp.enabled = value
       if (field === 'discogs.enabled') next.metadataProviders.discogs.enabled = value
       if (field === 'appleMusic.enabled') next.metadataProviders.appleMusic.enabled = value
-      if (field === 'tidal.enabled') next.metadataProviders.tidal.enabled = value
       if (field === 'qobuz.enabled') next.metadataProviders.qobuz.enabled = value
       break
     case 'imageHosts':

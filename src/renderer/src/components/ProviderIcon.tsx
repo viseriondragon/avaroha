@@ -5,7 +5,6 @@ import deezerIcon from '../assets/providers/deezer.svg'
 import bandcampIcon from '../assets/providers/bandcamp.svg'
 import discogsIcon from '../assets/providers/discogs.svg'
 import appleMusicIcon from '../assets/providers/apple-music.svg'
-import tidalIcon from '../assets/providers/tidal.svg'
 import qobuzIcon from '../assets/providers/qobuz.svg'
 
 const ICONS: Record<string, string> = {
@@ -14,7 +13,6 @@ const ICONS: Record<string, string> = {
   bandcamp: bandcampIcon,
   discogs: discogsIcon,
   applemusic: appleMusicIcon,
-  tidal: tidalIcon,
   qobuz: qobuzIcon
 }
 

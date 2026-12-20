@@ -17,7 +17,7 @@ Avaroha adds:
   - DesiGaane (DG) as a third Gazelle upload tracker.
   - Crosspost: repost an existing release between RED, OPS and DG,
     inspired by RedCurry.
-  - Apple Music, Tidal and Qobuz metadata providers.
+  - Apple Music and Qobuz metadata providers.
   - CD scans in release descriptions.
   - A WEB provider picker and the {provider}, {bitDepth}, {sampleRate} and
     {bitDepthRate} folder-name tokens.

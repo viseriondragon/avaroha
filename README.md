@@ -20,7 +20,7 @@ Avaroha prepares music releases for **RED**, **OPS**, and **DesiGaane**. It guid
 
 > **Avaroha** is built on [Gravlax](https://github.com/gravlax7/gravlax) by gravlax7 (MIT) and follows its changes.
 >
-> It adds **DesiGaane (DG)** as a third tracker, a **Crosspost** mode for reposting a release between RED, OPS, and DG (inspired by [RedCurry](https://gitlab.com/_mclovin/redcurry/)), the Apple Music, Tidal, and Qobuz metadata providers, CD scans, and provider and bit-depth tokens for folder names.
+> It adds **DesiGaane (DG)** as a third tracker, a **Crosspost** mode for reposting a release between RED, OPS, and DG (inspired by [RedCurry](https://gitlab.com/_mclovin/redcurry/)), the Apple Music and Qobuz metadata providers, CD scans, and provider and bit-depth tokens for folder names.
 >
 > Credit for the application belongs to the Gravlax project. See [LICENSE](LICENSE) and [NOTICE](NOTICE).
 
@@ -44,12 +44,12 @@ The smoked-salmon settings importer has been removed.
 | ---------------------- | ------------------ |
 | **Trackers**           | Redacted (RED), Orpheus (OPS), DesiGaane (DG) |
 | **Image hosts**        | Ra (thesungod), ImgBB, Catbox, PTScreens, Redacted Image Host |
-| **Metadata providers** | MusicBrainz, Deezer, Bandcamp, Discogs, Apple Music, Tidal, Qobuz |
+| **Metadata providers** | MusicBrainz, Deezer, Bandcamp, Discogs, Apple Music, Qobuz |
 | **Torrent clients**    | qBittorrent |
 
 > **Note:** Only **ImgBB**, **Catbox**, and **PTScreens** can host spectrals and CD scans. The **Redacted Image Host** can host covers for RED uploads only.
 
-> **Tidal and Qobuz** have no public API. Avaroha uses the credentials of their own web players, so either may stop working without notice. Qobuz also needs the auth token of your own Qobuz account. Tidal currently refuses the web-player credentials, so it is off by default.
+> **Qobuz** has no public API. Avaroha uses the app ID of its web player and the auth token of your own Qobuz account, so it may stop working without notice.
 
 Feel free to request support for additional image hosts, metadata providers, or torrent clients.
 

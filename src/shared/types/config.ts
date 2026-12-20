@@ -90,7 +90,6 @@ export interface MetadataProvidersConfig {
   bandcamp: MetadataProviderConfig
   discogs: DiscogsMetadataProviderConfig
   appleMusic: MetadataProviderConfig
-  tidal: MetadataProviderConfig
   qobuz: QobuzMetadataProviderConfig
   requestTimeoutSeconds: number
 }

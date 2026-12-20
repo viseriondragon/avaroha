@@ -31,7 +31,6 @@ function cfgWithRedacted(tracker: TrackerConfig): Config {
       bandcamp: { enabled: true },
       discogs: { enabled: false, token: '' },
       appleMusic: { enabled: true },
-      tidal: { enabled: true },
       qobuz: { enabled: false, token: '' },
       requestTimeoutSeconds: 10
     },

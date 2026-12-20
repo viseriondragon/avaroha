@@ -42,10 +42,6 @@ export function normalizeMetadataProviders(raw: unknown, base: Config['metadataP
     const appleMusic = obj.appleMusic as Record<string, unknown>
     if (typeof appleMusic.enabled === 'boolean') next.appleMusic.enabled = appleMusic.enabled
   }
-  if (obj.tidal && typeof obj.tidal === 'object') {
-    const tidal = obj.tidal as Record<string, unknown>
-    if (typeof tidal.enabled === 'boolean') next.tidal.enabled = tidal.enabled
-  }
   if (obj.qobuz && typeof obj.qobuz === 'object') {
     const qobuz = obj.qobuz as Record<string, unknown>
     if (typeof qobuz.enabled === 'boolean') next.qobuz.enabled = qobuz.enabled

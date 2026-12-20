@@ -102,8 +102,8 @@ const avaroha1Config = {
   }
 }
 
-/** 1.x keys that v2 replaces on purpose. */
-const REPLACED = new Set(['naming.albumDescriptionTemplateId'])
+/** 1.x keys that v2 replaces or drops on purpose. */
+const REPLACED = new Set(['naming.albumDescriptionTemplateId', 'metadataProviders.tidal.enabled'])
 
 function leaves(value: unknown, prefix = ''): Array<[string, unknown]> {
   if (value && typeof value === 'object' && !Array.isArray(value)) {
