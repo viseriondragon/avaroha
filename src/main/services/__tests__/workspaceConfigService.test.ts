@@ -82,7 +82,7 @@ describe('workspace config save', () => {
     expect(result).toEqual({ ok: true })
     expect(clearCache).toHaveBeenCalledWith({ removeRoot: true, notify: false })
     await expect(access(oldRoot)).rejects.toMatchObject({ code: 'ENOENT' })
-    expect(await readdir(custom)).toEqual(['.gravlax-workspace'])
+    expect(await readdir(custom)).toEqual(['.avaroha-workspace'])
     expect(configService.get().directories.workspace).toBe(custom)
   })
 

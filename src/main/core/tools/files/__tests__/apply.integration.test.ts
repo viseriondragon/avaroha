@@ -71,7 +71,7 @@ describe('tag and filename writes', () => {
       const source = join(album, 'old.flac')
       await mkdir(album)
       await writeSyntheticFlac(source)
-      await writeFile(join(root, '.gravlax-upload.json'), JSON.stringify({ sourcePath: album, stagedName: 'Old Album' }))
+      await writeFile(join(root, '.avaroha-upload.json'), JSON.stringify({ sourcePath: album, stagedName: 'Old Album' }))
       const image = join(root, 'cover.png')
       await writeFile(image, Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=', 'base64'))
       await runCommand('metaflac', ['--remove-tag=TITLE', '--set-tag=TITLE=Old title', '--set-tag=ISRC=KEEP', '--set-tag=COVERART=LEGACYDATA', '--set-tag=COVERARTMIME=image/png', `--import-picture-from=${image}`, source])
@@ -125,7 +125,7 @@ describe('tag and filename writes', () => {
       const source = join(album, 'track.flac')
       await mkdir(album)
       await writeSyntheticFlac(source)
-      await writeFile(join(root, '.gravlax-upload.json'), JSON.stringify({ sourcePath: album, stagedName: 'Album' }))
+      await writeFile(join(root, '.avaroha-upload.json'), JSON.stringify({ sourcePath: album, stagedName: 'Album' }))
       const image = join(root, 'cover.png')
       await writeFile(image, Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=', 'base64'))
       await runCommand('metaflac', [
@@ -269,7 +269,7 @@ describe('tag and filename writes', () => {
       await mkdir(album)
       await writeSyntheticFlac(source)
       await writeFile(
-        join(root, '.gravlax-upload.json'),
+        join(root, '.avaroha-upload.json'),
         JSON.stringify({ sourcePath: album, stagedName: 'Album' })
       )
 
@@ -314,7 +314,7 @@ describe('tag and filename writes', () => {
       await copyFile(join(album, 'CD1', 'a.flac'), join(album, 'CD2', 'b.flac'))
       await writeFile(join(album, 'CD1', 'rip.log'), 'one')
       await writeFile(join(album, 'CD2', 'rip.log'), 'two')
-      await writeFile(join(root, '.gravlax-upload.json'), JSON.stringify({ sourcePath: album, stagedName: 'Album' }))
+      await writeFile(join(root, '.avaroha-upload.json'), JSON.stringify({ sourcePath: album, stagedName: 'Album' }))
       await applyTagsAndRenames({
         workspacePath: album,
         writeTags: true,

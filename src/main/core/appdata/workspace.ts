@@ -22,9 +22,9 @@ import { expandPath, pathKey } from '@main/core/config/paths'
 import { QUARANTINE_DIRECTORY } from '@main/core/fileChecks/structure'
 
 const WORKSPACE_DIR_NAME = 'workspace'
-const WORKSPACE_MARKER_FILE = '.gravlax-workspace'
-const WORKSPACE_MARKER = 'Gravlax workspace\n'
-const UPLOAD_WORKSPACE_METADATA_FILE = '.gravlax-upload.json'
+const WORKSPACE_MARKER_FILE = '.avaroha-workspace'
+const WORKSPACE_MARKER = 'Avaroha workspace\n'
+const UPLOAD_WORKSPACE_METADATA_FILE = '.avaroha-upload.json'
 const UPLOAD_FLOW_STATE_FILE = 'upload-flow.json'
 
 export type SourceRestoreStatus =

@@ -57,7 +57,8 @@ Then install dependencies, run `bun run typecheck`, `bun run test` and `bun run 
 | `com.avaroha.app`, `Avaroha` | `electron-builder.yml` | Bundle ID and the settings folder (`…/Application Support/Avaroha`, `%APPDATA%\Avaroha`) |
 | `avaroha` | `package.json` `name` | Electron app name in development; deb package name |
 | `viseriondragon/avaroha` | `electron-builder.yml`, `updateCheck.ts` | Where 1.x installs look for updates |
-| `.avaroha-upload.json`, `.avaroha-quarantine`, `.avaroha-workspace` | `workspace.ts`, `structure.ts` | Saved uploads and quarantined files from 1.x |
+| `.avaroha-upload.json`, `.avaroha-quarantine` | `workspace.ts`, `structure.ts` | Saved uploads and quarantined files from 1.x |
+| `.avaroha-workspace` (content `Avaroha workspace`) | `workspace.ts` | Not from 1.x: the marker Gravlax writes into a custom workspace folder, named to match |
 
 ## Avaroha-only files
 
@@ -78,8 +79,10 @@ Then install dependencies, run `bun run typecheck`, `bun run test` and `bun run 
 | `src/main/core/config/fields.ts` | DG and provider cases | Same fields as RED/OPS and Discogs |
 | `src/main/core/config/validate.ts` | Qobuz token required when Qobuz is on | Same rule as 1.x |
 | `src/shared/upload/naming.ts` | `FOLDER_KEYS` accepts `provider`, `bitDepth`, `sampleRate`, `bitDepthRate` | 1.x folder templates use them |
+| `src/main/core/appdata/workspace.ts`, `src/main/core/fileChecks/structure.ts` | `.avaroha-*` file names | See "Names kept" above |
 | `src/renderer/src/components/TrackerIcon.tsx` | DG icon | DesiGaane |
 | Tests that list every tracker or build a whole config: `src/shared/__tests__/{trackers,ipc}.test.ts`, `src/shared/config/__tests__/{imageHosts,trackers}.test.ts`, `src/main/core/appdata/__tests__/uploadStats.test.ts`, `src/main/core/tools/trackers/__tests__/health.test.ts` | DG rows, provider fields | Follow the tracker and config changes |
+| Tests that name the marker files: `src/main/core/appdata/__tests__/workspace.test.ts`, `src/main/services/__tests__/{workspaceConfigService,uploadSessionWorkspace}.test.ts`, `src/main/core/tools/files/__tests__/apply.integration.test.ts` | `.avaroha-*` names | Follow the marker names |
 
 ## Upstream work to watch
 

@@ -109,7 +109,7 @@ describe('workspace lifecycle', () => {
     expect(session.getState().draft.workspacePath.startsWith(custom)).toBe(true)
     expect((await session.listStartEntries()).resumeEntries).toHaveLength(1)
     await session.clearCache()
-    expect(await readdir(custom)).toEqual(['.gravlax-workspace'])
+    expect(await readdir(custom)).toEqual(['.avaroha-workspace'])
   })
 
   it('keeps each workspace when switching uploads and resumes the selected one', async () => {
@@ -538,7 +538,7 @@ describe('removing a saved upload', () => {
     const session = newSession(config)
     await session.removeResume(workspacePath)
 
-    expect(await readdir(custom)).toEqual(['.gravlax-workspace'])
+    expect(await readdir(custom)).toEqual(['.avaroha-workspace'])
     expect((await session.listStartEntries()).resumeEntries).toHaveLength(0)
   })
 })

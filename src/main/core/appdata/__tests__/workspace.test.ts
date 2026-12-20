@@ -123,7 +123,7 @@ describe('custom workspace root', () => {
     expect(await workspaceSize(userDataPath, custom)).toBeGreaterThan(0)
 
     await clearWorkspace(userDataPath, custom)
-    expect(await readdir(custom)).toEqual(['.gravlax-workspace'])
+    expect(await readdir(custom)).toEqual(['.avaroha-workspace'])
     await expect(workspaceAvailable(userDataPath, custom)).resolves.toEqual({ available: true })
   })
 
@@ -154,7 +154,7 @@ describe('custom workspace root', () => {
     expect(uploadWorkspaceBelongsToUserData(userDataPath, join(defaultRoot, 'upload-1', 'Album'))).toBe(true)
     expect(uploadWorkspaceBelongsToUserData(userDataPath, '')).toBe(false)
     expect(uploadWorkspaceBelongsToUserData(userDataPath, join(defaultRoot, 'Album'))).toBe(false)
-    expect(uploadWorkspaceBelongsToUserData(userDataPath, join(defaultRoot, '.gravlax-workspace', 'Album'))).toBe(false)
+    expect(uploadWorkspaceBelongsToUserData(userDataPath, join(defaultRoot, '.avaroha-workspace', 'Album'))).toBe(false)
     expect(uploadWorkspaceBelongsToUserData(userDataPath, join(defaultRoot, 'upload-1', '..', 'Album'))).toBe(false)
     expect(uploadWorkspaceBelongsToUserData(userDataPath, join(defaultRoot, '..', 'other', 'Album'))).toBe(false)
     expect(uploadWorkspaceBelongsToUserData(userDataPath, '/elsewhere/upload-1/Album')).toBe(false)
