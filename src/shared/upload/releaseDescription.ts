@@ -9,8 +9,10 @@ import {
   type DescriptionSample,
   type TrackDescInput
 } from './albumDescription'
+import { AVAROHA_RELEASE_TEMPLATE, AVAROHA_TRANSCODE_TEMPLATE } from './avarohaTemplates'
 import { avarohaCreditLine } from './branding'
 import { lossyReportPhrase } from './lossyReport'
+import { SCANS_PLACEHOLDER, scansTemplateProblems } from './scans'
 import { SPECTRAL_PLACEHOLDER_BODY } from './spectralDescription'
 import {
   blockingTemplateErrors,
@@ -37,6 +39,8 @@ export interface ReleaseTemplateInput {
   catNo?: string
   comment?: string
   tracks?: TrackDescInput[]
+  /** CD only: how many scans will be hosted at submit. */
+  scanCount?: number
   version: string
 }
 
@@ -124,21 +128,7 @@ function appendGravlaxFooter(text: string, includeFooter: boolean): string {
   return text ? `${text}\n${footer}` : footer
 }
 
-export const DEFAULT_RELEASE_TEMPLATE = `{{ spectrals }}
-{% if audio_details %}
-{{ audio_details }}
-{% endif %}
-{% if lossy_report %}
-[u]Lossy Notes:[/u]
-Reported as {{ lossy_report }}.
-
-{% endif %}
-{% if source_url %}
-[b]More info:[/b] [url={{ source_url }}]{{ source }}[/url]
-{% endif %}
-{% if other_links %}
-[b]More info:[/b] {{ other_links }}
-{% endif %}`
+export const DEFAULT_RELEASE_TEMPLATE = AVAROHA_RELEASE_TEMPLATE
 
 export const RELEASE_TEMPLATE_FIELDS: TemplateField[] = [
   { name: 'spectrals', description: 'Placeholder replaced by hosted spectrals on submit.' },
@@ -151,6 +141,7 @@ export const RELEASE_TEMPLATE_FIELDS: TemplateField[] = [
   { name: 'source_url', description: 'Chosen metadata source URL.' },
   { name: 'source', description: 'Metadata source name, such as Bandcamp.' },
   { name: 'other_links', description: 'BBCode links to other metadata URLs.' },
+  { name: 'scans', description: 'CD only: placeholder replaced by hosted scans on submit. Empty without scans.' },
   { name: 'year', description: 'Edition release year.' },
   { name: 'edition_title', description: 'Edition title, such as Deluxe Edition.' },
   { name: 'label', description: 'Record label.' },
@@ -213,6 +204,7 @@ export function buildReleaseDescriptionContext(input: ReleaseTemplateInput): Tem
     source_url: sourceUrl,
     source: sourceUrl ? providerLabelForUrl(sourceUrl) : '',
     other_links: generateSourceLinks(input.metadataUrls, sourceUrl),
+    scans: (input.scanCount ?? 0) > 0 ? SCANS_PLACEHOLDER : '',
     year: dateYear(input.year),
     edition_title: (input.editionTitle ?? '').trim(),
     label: (input.label ?? '').trim(),
@@ -245,15 +237,17 @@ export function checkReleaseTemplate(
     samples,
     buildContext: (sample) => buildReleaseDescriptionContext(sample.input),
     formatText: (text) => appendGravlaxFooter(text, includeFooter),
-    extraProblems: (text) =>
-      text.includes(SPECTRAL_PLACEHOLDER_BODY)
+    extraProblems: (text, sample) => [
+      ...(text.includes(SPECTRAL_PLACEHOLDER_BODY)
         ? []
         : [
             {
-              severity: 'warning',
+              severity: 'warning' as const,
               message: '{{ spectrals }} is missing, so hosted spectrals will not be inserted at submit.'
             }
-          ]
+          ]),
+      ...scansTemplateProblems(text, sample.input.scanCount)
+    ]
   })
 }
 
@@ -261,11 +255,7 @@ export function releaseTemplateErrors(template: string): string[] {
   return blockingTemplateErrors(checkReleaseTemplate(template, RELEASE_DESCRIPTION_SAMPLES))
 }
 
-export const DEFAULT_TRANSCODE_TEMPLATE = `{% if audio_details %}
-{{ audio_details }}
-{% endif %}
-[b]Source:[/b] {{ source_torrent }}
-[b]Transcode process:[/b] {{ transcode_process }}`
+export const DEFAULT_TRANSCODE_TEMPLATE = AVAROHA_TRANSCODE_TEMPLATE
 
 export const TRANSCODE_TEMPLATE_FIELDS: TemplateField[] = [
   { name: 'source_torrent', description: 'Placeholder replaced by the source FLAC torrent URL on submit.' },
@@ -433,6 +423,25 @@ export const RELEASE_DESCRIPTION_SAMPLES: ReleaseDescriptionSample[] = [
     }
   },
   {
+    id: 'cd-scans',
+    name: 'CD with scans',
+    input: {
+      bitDepth: 16,
+      sampleRate: 44100,
+      sourceMedia: 'CD',
+      sourceUrl: 'https://www.discogs.com/release/1',
+      year: '1999',
+      label: 'Northlight Records',
+      catNo: 'NLR-001',
+      tracks: [
+        track(1, 'First Light', 214, { bitDepth: 16, sampleRate: 44100 }),
+        track(2, 'Low Tide', 287, { bitDepth: 16, sampleRate: 44100 })
+      ],
+      scanCount: 3,
+      version: '0.7.3'
+    }
+  },
+  {
     id: 'cd-bare',
     name: 'Sparse CD',
     input: {
@@ -517,6 +526,7 @@ export function buildReleaseTemplateAiPrompt(currentTemplate: string): string {
     fields: RELEASE_TEMPLATE_FIELDS,
     validationRules: [
       '- Keep {{ spectrals }} in the output so hosted spectral images are inserted at submit time. Do not wrap it in another [hide=…] tag (it already outputs a [hide=Spectrals] block).',
+      '- Keep {% if scans %}{{ scans }}{% endif %} so CD scans are inserted at submit time. It already outputs its own [hide] block.',
       '- Wrap optional fields (such as audio_details, bit_depth, sample_rate, mixed_audio, lossy_report, source_url, other_links, year, edition_title, label, catalog, comment, duration, disc_start) in {% if … %}.',
       '- Do not add an "Uploaded with Avaroha" footer unless asked; Avaroha appends it automatically when enabled.'
     ],

@@ -63,6 +63,8 @@ const api = {
     setLossyMaster: (value: boolean) => invoke('upload:setLossyMaster', value),
     setLossyComment: (value: string) => invoke('upload:setLossyComment', value),
     setProvider: (provider: string) => invoke('upload:setProvider', provider),
+    addScanFiles: (paths: string[]) => invoke('upload:addScanFiles', paths),
+    removeScanFile: (path: string) => invoke('upload:removeScanFile', path),
     resolveMetadataUrl: (url: string) => invoke('upload:resolveMetadataUrl', url),
     selectMetadataMatch: (selection: IpcInvokeArgs<'upload:selectMetadataMatch'>[0]) =>
       invoke('upload:selectMetadataMatch', selection),

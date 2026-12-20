@@ -319,3 +319,61 @@ describe('runSeed', () => {
     expect(result.phase).toBe('done')
   })
 })
+
+describe('reusing finished copies and transfers', () => {
+  it('does not repeat a transfer to the same seedbox folder', async () => {
+    const { uploadFolderViaSftp } = await import('@main/core/tools/transfer')
+    vi.mocked(uploadFolderViaSftp).mockClear()
+    const cfg = seedboxConfig()
+    const previous = buildInitialSeed(cfg, [format()]).tasks.map((task) =>
+      task.kind === 'transfer' ? { ...task, status: 'done' as const } : task
+    )
+
+    await runSeed({ cfg, formats: [format()], previousTasks: previous })
+
+    expect(uploadFolderViaSftp).not.toHaveBeenCalled()
+  })
+
+  it('transfers again when the remote path changed', async () => {
+    const { uploadFolderViaSftp } = await import('@main/core/tools/transfer')
+    vi.mocked(uploadFolderViaSftp).mockClear()
+    const previous = buildInitialSeed(seedboxConfig(), [format()]).tasks.map((task) =>
+      task.kind === 'transfer' ? { ...task, status: 'done' as const } : { ...task, status: 'failed' as const }
+    )
+    const moved = seedboxConfig()
+    moved.transfer.remotePath = '/downloads/music'
+
+    await runSeed({ cfg: moved, formats: [format()], previousTasks: previous })
+
+    expect(uploadFolderViaSftp).toHaveBeenCalledTimes(1)
+  })
+
+  it('copies again into a changed seeding folder', async () => {
+    const { copyFolderForSeeding } = await import('@main/core/tools/transfer')
+    const first = defaultConfig()
+    first.directories.seeding = '/seed'
+    first.torrentClient.enabled = true
+    const previous = buildInitialSeed(first, [format()]).tasks.map((task) =>
+      task.kind === 'copy' ? { ...task, status: 'done' as const } : { ...task, status: 'failed' as const }
+    )
+    const moved = defaultConfig()
+    moved.directories.seeding = '/seed-new'
+    moved.torrentClient.enabled = true
+    vi.mocked(copyFolderForSeeding).mockClear()
+
+    await runSeed({ cfg: moved, formats: [format()], previousTasks: previous })
+
+    expect(vi.mocked(copyFolderForSeeding).mock.calls.map(([, dest]) => dest)).toEqual(['/seed-new'])
+  })
+
+  it('trusts a finished copy saved before destinations were recorded', () => {
+    const cfg = defaultConfig()
+    cfg.directories.seeding = '/seed'
+    const previous = buildInitialSeed(cfg, [format()]).tasks.map(({ destination: _destination, ...task }) => ({
+      ...task,
+      status: 'done' as const
+    }))
+
+    expect(buildInitialSeed(cfg, [format()], previous).tasks[0]?.status).toBe('done')
+  })
+})

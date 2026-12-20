@@ -97,6 +97,8 @@ export interface IpcInvokeMap {
   'upload:setLossyMaster': { args: [boolean]; result: void }
   'upload:setLossyComment': { args: [string]; result: void }
   'upload:setProvider': { args: [string]; result: void }
+  'upload:addScanFiles': { args: [string[]]; result: void }
+  'upload:removeScanFile': { args: [string]; result: void }
   'upload:resolveMetadataUrl': { args: [string]; result: MetadataUrlResolution }
   'upload:selectMetadataMatch': { args: [MetadataSelection | null]; result: void }
   'upload:updateTagsProposed': { args: [Release]; result: void }
@@ -313,6 +315,8 @@ export const IPC_ARGUMENT_SCHEMAS: {
   'upload:setLossyMaster': z.tuple([z.boolean()]),
   'upload:setLossyComment': z.tuple([z.string()]),
   'upload:setProvider': z.tuple([z.string().max(100)]),
+  'upload:addScanFiles': z.tuple([z.array(z.string().min(1)).max(200)]),
+  'upload:removeScanFile': z.tuple([z.string().min(1)]),
   'upload:resolveMetadataUrl': z.tuple([z.string().min(1)]),
   'upload:selectMetadataMatch': z.tuple([objectInput<MetadataSelection>().nullable()]),
   'upload:updateTagsProposed': z.tuple([objectInput<Release>()]),

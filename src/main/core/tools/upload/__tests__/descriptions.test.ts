@@ -22,7 +22,7 @@ describe('generateReleaseDescription', () => {
     expect(desc.startsWith(SPECTRAL_PLACEHOLDER)).toBe(true)
     expect(desc).toContain('[b]16 bit [color=#2E86C1]44.1[/color] kHz[/b]')
     expect(desc).toContain('[b]More info:[/b] [url=https://www.discogs.com/release/1]Discogs[/url]')
-    expect(desc).toContain('[b]More info:[/b] [url=https://musicbrainz.org/release/abc]MusicBrainz[/url]')
+    expect(desc).toContain(' | [url=https://musicbrainz.org/release/abc]MusicBrainz[/url]')
     expect(desc).toContain('[hr] [img]https://i.ibb.co/xKhqGPv3/avaroha-logo.png[/img] [b] Uploaded with [color=pink] [url=https://github.com/viseriondragon/avaroha] Avaroha [/url] [/color] [/b]')
   })
 

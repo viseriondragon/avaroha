@@ -41,6 +41,8 @@ import {
   setSpectralIds,
   setDefaultSpectralIds,
   setProvider,
+  addScanPaths,
+  removeScanPath,
   setSourceMedia,
   setMetadataBaseline,
   setMetadataProviders,
@@ -811,6 +813,14 @@ export class UploadSession {
   setProvider(provider: string): void {
     if (provider === (this.state.draft.provider ?? '')) return
     this.apply(setProvider(this.state, provider))
+  }
+
+  addScanFiles(paths: string[]): void {
+    this.apply(addScanPaths(this.state, paths))
+  }
+
+  removeScanFile(path: string): void {
+    this.apply(removeScanPath(this.state, path))
   }
 
   setSpectralIds(ids: number[]): void {

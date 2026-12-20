@@ -31,6 +31,8 @@ import {
   generateTranscodeDescription
 } from '@main/core/tools/transcode'
 import { downloadCoverIfNonexistent } from '@main/core/tools/upload/cover'
+import { listScanImages } from '@main/core/tools/upload/scanFiles'
+import { coverFingerprint } from '@main/core/tools/upload/coverFingerprint'
 import { uploadImageToHost } from '@main/core/tools/imagehosts/upload'
 import { isCoverImageHostId, isValidCoverImageHost } from '@shared/config/imageHosts'
 import { trackerEncoding } from '@shared/upload/encodings'
@@ -63,6 +65,7 @@ export function fingerprintUploadInputs(s: State, cfg: Config, version: string):
     workspace: s.draft.workspacePath,
     filePlan: s.files.apply.appliedHash ?? '',
     media: s.draft.sourceMedia,
+    scans: s.draft.scanPaths,
     lossy: s.draft.lossyMaster,
     albumTemplate: cfg.descriptions.albumTemplate,
     releaseTemplate: cfg.descriptions.releaseTemplate,
@@ -157,8 +160,11 @@ export async function buildUploadSnapshot(
   const { tracks: trackInputs, metadata } = await albumDescriptionInput(s)
   const albumDesc = generateAlbumDescription(cfg.descriptions.albumTemplate, trackInputs, metadata)
   const hybrid = inspection?.hybrid ?? false
+  const scanCount = s.draft.sourceMedia === 'CD'
+    ? (await listScanImages(s.draft.workspacePath, s.draft.scanPaths ?? [])).length
+    : 0
   const sourceReleaseDesc = generateReleaseDescription(
-    releaseDescriptionInput(s, proposed, trackInputs, options.version),
+    { ...releaseDescriptionInput(s, proposed, trackInputs, options.version), scanCount },
     cfg.descriptions.releaseTemplate,
     { includeFooter: cfg.descriptions.includeFooter }
   )
@@ -351,6 +357,14 @@ export async function hostCoverImagesForSubmit(
   const coverPath = (upload.coverPath ?? '').trim()
   if (!coverPath) return { hostedCoverImages }
 
+  // A replaced cover keeps its file name, so compare the file itself.
+  const fingerprint = await coverFingerprint(coverPath)
+  for (const [trackerId, image] of Object.entries(hostedCoverImages)) {
+    if (image?.fingerprint !== undefined && image.fingerprint !== fingerprint) {
+      delete hostedCoverImages[trackerId as UploadTrackerId]
+    }
+  }
+
   const trackersByHost = new Map<CoverImageHostId, UploadTrackerId[]>()
   const savedUrlByHost = new Map<CoverImageHostId, string>()
   for (const image of Object.values(hostedCoverImages)) {
@@ -379,7 +393,7 @@ export async function hostCoverImagesForSubmit(
     if (existing?.host === host && existing.url.trim()) continue
     const savedUrl = savedUrlByHost.get(host)
     if (savedUrl) {
-      hostedCoverImages[trackerId] = { host, url: savedUrl }
+      hostedCoverImages[trackerId] = { host, url: savedUrl, fingerprint }
       continue
     }
     const trackers = trackersByHost.get(host) ?? []
@@ -401,7 +415,7 @@ export async function hostCoverImagesForSubmit(
         continue
       }
       for (const trackerId of trackers) {
-        hostedCoverImages[trackerId] = { host, url }
+        hostedCoverImages[trackerId] = { host, url, fingerprint }
       }
     } catch (error) {
       const detail = error instanceof Error ? ` ${error.message}` : ''

@@ -34,6 +34,7 @@ import { setTags } from './tags'
 import { setTranscode } from './transcode'
 import { resumeGroupSearch, resumeSubmit, setUpload } from './upload'
 import { resumeSeed, setSeed } from './seed'
+import { addScanPaths } from './scans'
 
 export function snapshot(s: State): UploadFlowSnapshot {
   const result: UploadFlowSnapshot = {
@@ -46,7 +47,8 @@ export function snapshot(s: State): UploadFlowSnapshot {
     // Kept even when auto, so a `Random` pre-selection survives a restart
     // instead of landing on a different track.
     spectralIds: getSpectralIds(s).length > 0 ? getSpectralIds(s) : undefined,
-    spectralIdsAuto: getSpectralIdsAuto(s) ? undefined : false
+    spectralIdsAuto: getSpectralIdsAuto(s) ? undefined : false,
+    scanPaths: s.draft.scanPaths?.length ? [...s.draft.scanPaths] : undefined
   }
 
   if (s.background.tasks.length > 0) {
@@ -104,6 +106,9 @@ export function restoreState(
     state = setSpectralIds(state, snap.spectralIds ?? [])
   } else if (snap.spectralIds) {
     state = setDefaultSpectralIds(state, snap.spectralIds)
+  }
+  if (snap.scanPaths?.length) {
+    state = addScanPaths(state, snap.scanPaths)
   }
 
   const migratedStepID =

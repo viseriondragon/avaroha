@@ -321,10 +321,13 @@ export function buildInitialSeed(
 
   const previous = new Map(previousTasks.map((task) => [task.id, task]))
   // A completed multi-GB transfer must survive a retry of the inject that
-  // failed after it.
+  // failed after it, unless the seeding folder or seedbox has changed since:
+  // the inject would then point at files that are not there.
   const carry = (task: SeedTask): SeedTask => {
     const before = previous.get(task.id)
-    return before?.status === 'done' ? { ...before } : task
+    if (before?.status !== 'done') return task
+    if (before.destination !== undefined && before.destination !== task.destination) return task
+    return { ...before }
   }
 
   const transferEnabled = cfg.transfer.enabled
@@ -338,7 +341,8 @@ export function buildInitialSeed(
           id: transferTaskId(format.id),
           kind: 'transfer',
           label: `Transfer ${format.label}`,
-          status: 'pending'
+          status: 'pending',
+          destination: `${cfg.transfer.host.trim()}:${cfg.transfer.remotePath.trim()}`
         })
       )
     } else if (seedingFolder !== '') {
@@ -347,7 +351,8 @@ export function buildInitialSeed(
           id: copyTaskId(format.id),
           kind: 'copy',
           label: `Copy ${format.label}`,
-          status: 'pending'
+          status: 'pending',
+          destination: seedingFolder
         })
       )
     }

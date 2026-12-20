@@ -6,7 +6,7 @@ import { generateTranscodeDescription } from '../mp3'
 describe('generateTranscodeDescription', () => {
   it('points at the source FLAC torrent placeholder', () => {
     const desc = generateTranscodeDescription('V0', '9.8.7')
-    expect(desc).toContain(`[b]Source:[/b] ${SOURCE_TORRENT_PLACEHOLDER}`)
+    expect(desc).toContain(`[b]Source:[/b] [hide= -] ${SOURCE_TORRENT_PLACEHOLDER}[/hide]`)
     expect(desc).not.toContain('More info')
     expect(desc).toContain(
       '[code]flac -Vdsc -- input.flac | lame -S -V 0 --vbr-new --ignore-tag-errors - output.mp3[/code]'
@@ -30,7 +30,7 @@ describe('generateConversionDescription', () => {
   it('points at the source FLAC torrent placeholder', () => {
     const desc = generateConversionDescription(48000, 16, '9.8.7')
     expect(desc).toContain('16 bit [color=#2E86C1]48.0[/color] kHz')
-    expect(desc).toContain(`[b]Source:[/b] ${SOURCE_TORRENT_PLACEHOLDER}`)
+    expect(desc).toContain(`[b]Source:[/b] [hide= -] ${SOURCE_TORRENT_PLACEHOLDER}[/hide]`)
     expect(desc).not.toContain('More info')
     expect(desc).toContain('[hr] [img]https://i.ibb.co/xKhqGPv3/avaroha-logo.png[/img] [b] Uploaded with [color=pink] [url=https://github.com/viseriondragon/avaroha] Avaroha [/url] [/color] [/b]')
   })

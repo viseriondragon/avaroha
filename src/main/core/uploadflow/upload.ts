@@ -189,6 +189,7 @@ export function mergeConcurrentUploadReport(
     'groupSearch',
     'submissions',
     'spectralBbcode',
+    'scanBbcode',
     'error'
   ] as const satisfies readonly (keyof UploadSnapshot)[]
 

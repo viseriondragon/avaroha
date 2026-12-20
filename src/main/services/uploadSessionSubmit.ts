@@ -14,6 +14,7 @@ import {
   setCurrentStep,
   setSeed,
   setSpectralBbcode,
+  setScansBbcode,
   stepIndex,
   updateUploadReport,
   type State
@@ -21,6 +22,7 @@ import {
 import { runSeed, seedFormatsFromUpload } from '@main/services/seedService'
 import { planSubmissions, runSubmissions } from '@main/services/uploadSubmit'
 import { hostSpectralsForUpload } from '@main/core/tools/upload/spectralHosting'
+import { hostScansForUpload } from '@main/core/tools/upload/scanHosting'
 import {
   pendingUploadTrackerIds,
   validateTrackerHealth,
@@ -316,6 +318,9 @@ export class UploadSessionSubmit {
     }
     if (hosted.error) return hosted.error
 
+    const scansError = await this.hostScansForSubmit(cfg, task)
+    if (scansError || !task.fresh()) return scansError
+
     if ((this.state.upload.spectralBbcode ?? '') !== '') return null
 
     const spectrals = await hostSpectralsForUpload(
@@ -328,6 +333,16 @@ export class UploadSessionSubmit {
     if (spectrals.error) return spectrals.error
 
     this.context.apply(setSpectralBbcode(this.state, spectrals.bbcode))
+    return null
+  }
+
+  /** CD scans, hosted once, before spectrals so a spectral retry never skips them. */
+  private async hostScansForSubmit(cfg: Config, task: TaskHandle): Promise<string | null> {
+    if (this.state.draft.sourceMedia !== 'CD' || (this.state.upload.scanBbcode ?? '') !== '') return null
+    const scans = await hostScansForUpload(cfg, this.state.draft.workspacePath, this.state.draft.scanPaths ?? [], task.signal)
+    if (!task.fresh()) return null
+    if (scans.error) return scans.error
+    this.context.apply(setScansBbcode(this.state, scans.bbcode))
     return null
   }
 

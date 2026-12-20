@@ -108,6 +108,8 @@ export interface Draft {
   spectralIds: number[]
   /** False once the user has picked by hand, so settings stop overwriting them. */
   spectralIdsAuto: boolean
+  /** CD only: scan images added by hand, on top of any `scans` folder. */
+  scanPaths?: string[]
 }
 
 export type BackgroundTaskID =
@@ -481,6 +483,8 @@ export interface SeedTask {
   filesTotal?: number
   /** Copy rows only: a hardlinked folder finishes instantly and has no rate. */
   hardlinked?: boolean
+  /** Copy and transfer rows: where the files land. A done row is reused only while this matches. */
+  destination?: string
 }
 
 export interface SeedSnapshot {
@@ -596,6 +600,8 @@ export type TorrentExportResult =
 export interface HostedCoverImage {
   host: import('./config').CoverImageHostId
   url: string
+  /** Size and modification time of the cover file it was hosted from. */
+  fingerprint?: string
 }
 
 export interface DerivedUploadFields {
@@ -640,6 +646,8 @@ export interface UploadSnapshot {
   submissions?: UploadSubmission[]
   /** Hosted spectrals, substituted into the source format's release description. */
   spectralBbcode?: string
+  /** CD scans block hosted at submit; '' when there were none. */
+  scanBbcode?: string
   seededFrom?: string
   error?: string
 }
@@ -654,6 +662,7 @@ export interface UploadFlowSnapshot {
   lossyComment?: string
   spectralIds?: number[]
   spectralIdsAuto?: boolean
+  scanPaths?: string[]
   tasks?: Partial<Record<BackgroundTaskID, TaskSnapshot>>
   metadata?: MetadataSearchSnapshot
   tags?: TagsSnapshot

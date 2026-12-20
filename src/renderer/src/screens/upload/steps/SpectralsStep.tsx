@@ -13,6 +13,7 @@ import {
   Skeleton
 } from '../../../ui'
 import { spectralUrl } from '../pathUtil'
+import { ScansSection } from './ScansSection'
 
 export function SpectralsStep(props: {
   state: UploadFlowStateJSON
@@ -38,7 +39,7 @@ export function SpectralsStep(props: {
 
   return (
     <Section
-      title="Spectrals"
+      title={props.state.draft.sourceMedia === 'CD' ? 'Spectrals/Scans' : 'Spectrals'}
       description="Click a card to select spectrals for the description. Click an image to enlarge it."
     >
       <Show when={task()}>
@@ -184,6 +185,10 @@ export function SpectralsStep(props: {
           </For>
         </Show>
       </div>
+
+      <Show when={props.state.draft.sourceMedia === 'CD'}>
+        <ScansSection paths={props.state.draft.scanPaths ?? []} />
+      </Show>
     </Section>
   )
 }

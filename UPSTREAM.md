@@ -75,6 +75,9 @@ Then install dependencies, run `bun run typecheck`, `bun run test` and `bun run 
 | `src/renderer/src/screens/upload/steps/ProviderPicker.tsx` | WEB provider picker on File checks |
 | `src/main/core/tools/metadata/{appleMusic,tidal,qobuz}.ts`, `src/main/core/tools/metadata/__tests__/storeProviders.test.ts` | Apple Music (iTunes API), Tidal and Qobuz (web-player credentials) metadata providers |
 | `src/renderer/src/assets/providers/{apple-music,tidal,qobuz}.svg` | Their icons |
+| `src/shared/upload/scans.ts`, `src/main/core/uploadflow/scans.ts`, `src/main/core/tools/upload/{scanFiles,scanHosting}.ts`, `src/renderer/src/screens/upload/steps/ScansSection.tsx`, tests `src/shared/upload/__tests__/scans.test.ts`, `src/main/core/uploadflow/__tests__/scans.test.ts`, `src/main/core/tools/upload/__tests__/scanFiles.test.ts` | CD scans: a `scans` folder plus hand-picked images, hosted at submit into `{{ scans }}` |
+| `src/shared/upload/avarohaTemplates.ts` | Avaroha's default release and transcode templates |
+| `src/main/core/tools/upload/coverFingerprint.ts`, `src/main/core/uploadflow/__tests__/coverFingerprint.test.ts` | Size and modification time of the cover file |
 | `NOTICE`, `CLAUDE.md` (`@AGENTS.md`), `.gitattributes` | Credit to Gravlax; Claude Code reads AGENTS.md; `merge=ours` for the changelog and release manifest |
 
 ## Gravlax files changed by Avaroha
@@ -99,6 +102,15 @@ Then install dependencies, run `bun run typecheck`, `bun run test` and `bun run 
 | `src/renderer/src/screens/SettingsPanels.tsx`, `src/shared/config/sections.ts` | Apple Music, Tidal, Qobuz toggles and the Qobuz token field | Settings |
 | `src/renderer/src/components/ProviderIcon.tsx`, `src/renderer/src/assets/providers/{musicbrainz,deezer,bandcamp}.{png→svg}` | Avaroha's SVG icon set for all seven providers (Gravlax's Discogs SVG kept) | One icon style |
 | `src/main/core/tools/metadata/__tests__/discogs.test.ts` | Provider list includes the three new providers | Follows the registration |
+| `src/shared/upload/releaseDescription.ts` | `DEFAULT_RELEASE_TEMPLATE` / `DEFAULT_TRANSCODE_TEMPLATE` point at `avarohaTemplates.ts`; `scans` field and `scanCount` input; CD-with-scans sample; missing-`{{ scans }}` warning; prompt line | Avaroha's description layout and CD scans. On a merge that changes Gravlax's defaults, keep the pointers |
+| `src/shared/types/upload.ts`, `src/main/core/uploadflow/{index,snapshot,upload}.ts`, `src/shared/ipc.ts`, `src/main/ipc.ts`, `src/preload/index.ts`, `src/main/services/uploadSession.ts` | Optional `scanPaths` in the draft and snapshot, `scanBbcode` in the report (a live field), `addScanFiles` / `removeScanFile` | CD scans |
+| `src/main/core/uploadflow/uploadReport.ts` | Counts scans for CD reports; `scans` in `fingerprintUploadInputs`; `hostCoverImagesForSubmit` drops hosted covers whose file fingerprint changed and records it on new ones | Report rebuilds when hand-picked scans change; a replaced `cover.jpg` is hosted again |
+| `src/shared/types/upload.ts` | `HostedCoverImage.fingerprint`, `SeedTask.destination` | Cover and seed reuse checks |
+| `src/main/services/seedService.ts` | Copy and transfer tasks record their destination; a done one is reused only while it matches | A changed seeding folder or seedbox path re-copies instead of injecting a torrent with no files |
+| `src/main/core/uploadflow/__tests__/{uploadReport,seedService}.test.ts` | `fingerprint` on hosted covers; destination-change cases | Follow the two fixes |
+| `src/main/services/uploadSessionSubmit.ts` | `hostScansForSubmit` runs before the spectral early return | Scans are hosted once, even on a spectral retry |
+| `src/renderer/src/screens/upload/steps/SpectralsStep.tsx` | Shows `ScansSection` for CDs; title "Spectrals/Scans" for CDs | CD scans |
+| Tests that pin the default templates: `src/shared/upload/__tests__/releaseDescription.test.ts`, `src/main/core/tools/{upload,transcode}/__tests__/descriptions.test.ts`, `src/main/core/uploadflow/__tests__/uploadReport.test.ts` | Combined "More info" line, hidden transcode source | Follow the Avaroha defaults |
 | `src/main/core/startup/tasks.ts` | `backup-pre-v2-config` task, first in the list | Runs before anything can rewrite the config |
 | `src/main/core/appdata/workspace.ts`, `src/main/core/fileChecks/structure.ts` | `.avaroha-*` file names | See "Names kept" above |
 | `src/renderer/src/components/TrackerIcon.tsx` | DG icon | DesiGaane |

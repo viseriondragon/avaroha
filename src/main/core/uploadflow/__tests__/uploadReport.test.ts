@@ -280,11 +280,11 @@ describe('multi-format upload report', () => {
       expect(snapshot.formats).toHaveLength(3)
       expect(snapshot.formats![0]!.releaseDesc).not.toContain(SOURCE_TORRENT_PLACEHOLDER)
       expect(snapshot.formats![1]!.releaseDesc).toContain(
-        `[b]Source:[/b] ${SOURCE_TORRENT_PLACEHOLDER}`
+        `[b]Source:[/b] [hide= -] ${SOURCE_TORRENT_PLACEHOLDER}[/hide]`
       )
       expect(snapshot.formats![1]!.releaseDesc).not.toContain('More info')
       expect(snapshot.formats![2]!.releaseDesc).toContain(
-        `[b]Source:[/b] ${SOURCE_TORRENT_PLACEHOLDER}`
+        `[b]Source:[/b] [hide= -] ${SOURCE_TORRENT_PLACEHOLDER}[/hide]`
       )
       expect(snapshot.formats![2]!.releaseDesc).not.toContain('More info')
       for (const format of snapshot.formats ?? []) {
@@ -587,7 +587,7 @@ describe('cover image report work', () => {
     const result = await hostCoverImagesForSubmit(state, cfgWithCoverHost(), ['redacted'])
     expect(result).toEqual({
       hostedCoverImages: {
-        redacted: { host: 'imgbb', url: 'https://i.ibb.co/cover.jpg' }
+        redacted: { host: 'imgbb', url: 'https://i.ibb.co/cover.jpg', fingerprint: expect.any(String) }
       }
     })
   })
@@ -687,8 +687,8 @@ describe('cover image report work', () => {
 
     expect(result).toEqual({
       hostedCoverImages: {
-        redacted: { host: 'redacted', url: 'https://red-image.example/cover.jpg' },
-        orpheus: { host: 'thesungod', url: 'https://ra-image.example/cover.jpg' }
+        redacted: { host: 'redacted', url: 'https://red-image.example/cover.jpg', fingerprint: expect.any(String) },
+        orpheus: { host: 'thesungod', url: 'https://ra-image.example/cover.jpg', fingerprint: expect.any(String) }
       }
     })
     expect(fetchMock).toHaveBeenCalledTimes(2)
@@ -718,8 +718,8 @@ describe('cover image report work', () => {
     const result = await hostCoverImagesForSubmit(state, cfg, ['redacted', 'orpheus'])
 
     expect(result.hostedCoverImages).toEqual({
-      redacted: { host: 'imgbb', url: 'https://i.ibb.co/shared.jpg' },
-      orpheus: { host: 'imgbb', url: 'https://i.ibb.co/shared.jpg' }
+      redacted: { host: 'imgbb', url: 'https://i.ibb.co/shared.jpg', fingerprint: expect.any(String) },
+      orpheus: { host: 'imgbb', url: 'https://i.ibb.co/shared.jpg', fingerprint: expect.any(String) }
     })
     expect(fetchMock).toHaveBeenCalledTimes(1)
   })
@@ -756,7 +756,7 @@ describe('cover image report work', () => {
     }
     await expect(hostCoverImagesForSubmit(state, cfg, ['redacted'])).resolves.toEqual({
       hostedCoverImages: {
-        redacted: { host: 'imgbb', url: 'https://i.ibb.co/new.jpg' }
+        redacted: { host: 'imgbb', url: 'https://i.ibb.co/new.jpg', fingerprint: expect.any(String) }
       }
     })
     expect(fetchMock).toHaveBeenCalledTimes(1)
@@ -804,7 +804,7 @@ describe('cover image report work', () => {
       hostCoverImagesForSubmit(state, cfg, ['redacted', 'orpheus'])
     ).resolves.toEqual({
       hostedCoverImages: {
-        redacted: { host: 'imgbb', url: 'https://i.ibb.co/saved.jpg' }
+        redacted: { host: 'imgbb', url: 'https://i.ibb.co/saved.jpg', fingerprint: expect.any(String) }
       },
       error: 'Failed to upload Orpheus cover to thesungod.'
     })

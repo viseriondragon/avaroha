@@ -29,7 +29,7 @@ describe('renderReleaseDescription', () => {
     expect(web16).toContain(SPECTRAL_PLACEHOLDER_BODY)
     expect(web16).toContain('[b]16 bit [color=#2E86C1]44.1[/color] kHz[/b]')
     expect(web16).toContain('[b]More info:[/b] [url=https://marlovenn.bandcamp.com/album/quiet-harbour]Bandcamp[/url]')
-    expect(web16).toContain('[b]More info:[/b] [url=https://musicbrainz.org/release/00000000-0000-0000-0000-000000000000]MusicBrainz[/url]')
+    expect(web16).toContain(' | [url=https://musicbrainz.org/release/00000000-0000-0000-0000-000000000000]MusicBrainz[/url]')
     expect(web16).toContain('[hr] [img]https://i.ibb.co/xKhqGPv3/avaroha-logo.png[/img] [b] Uploaded with [color=pink] [url=https://github.com/viseriondragon/avaroha] Avaroha [/url] [/color] [/b]')
 
     const mixed = renderReleaseDescription(
@@ -145,16 +145,16 @@ describe('renderTranscodeDescription & checkTranscodeTemplate', () => {
     expect(transcodeTemplateErrors(DEFAULT_TRANSCODE_TEMPLATE)).toEqual([])
 
     const v0 = check.samples.find((s) => s.id === 'mp3-v0')!.text
-    expect(v0).toContain(`[b]Source:[/b] ${SOURCE_TORRENT_PLACEHOLDER}`)
+    expect(v0).toContain(`[b]Source:[/b] [hide= -] ${SOURCE_TORRENT_PLACEHOLDER}[/hide]`)
     expect(v0).not.toContain('kHz')
 
     const flac = check.samples.find((s) => s.id === 'flac-16-48')!.text
     expect(flac).toContain('[b]16 bit [color=#2E86C1]48.0[/color] kHz[/b]')
-    expect(flac).toContain(`[b]Source:[/b] ${SOURCE_TORRENT_PLACEHOLDER}`)
+    expect(flac).toContain(`[b]Source:[/b] [hide= -] ${SOURCE_TORRENT_PLACEHOLDER}[/hide]`)
 
     const mixed = check.samples.find((s) => s.id === 'flac-16-mixed')!.text
     expect(mixed).toContain('[b]Mixed audio properties[/b]')
-    expect(mixed).toContain(`Neon Rain [Dub] [i](6:41)[/i] [16 bit / 48.0 kHz]\n\n[b]Source:[/b] ${SOURCE_TORRENT_PLACEHOLDER}`)
+    expect(mixed).toContain(`Neon Rain [Dub] [i](6:41)[/i] [16 bit / 48.0 kHz]\n\n[b]Source:[/b] [hide= -] ${SOURCE_TORRENT_PLACEHOLDER}[/hide]`)
   })
 
   it('exposes encoding, bitrate, and FLAC track details in custom templates', () => {
