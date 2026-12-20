@@ -3,6 +3,7 @@ import { trackerName, type UploadTrackerId } from '@shared/trackers'
 import type { TrackerAuthMode } from '@shared/upload/validation'
 import type { GazelleClient } from './gazelle'
 import type { TrackerUploadData, TrackerUploadFiles } from './types'
+import { withUploadRecovery } from './uploadRecovery'
 
 export function createGazelleTracker<T extends UploadTrackerId>(
   id: T,
@@ -18,7 +19,7 @@ export function createGazelleTracker<T extends UploadTrackerId>(
       await client.checkAuthentication(mode, signal)
     },
     upload(data: TrackerUploadData, files: TrackerUploadFiles, signal?: AbortSignal) {
-      return client.upload(data, files, signal)
+      return withUploadRecovery(client, files, () => client.upload(data, files, signal), signal)
     },
     reportLossyMaster(
       torrentId: number,

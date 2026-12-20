@@ -69,6 +69,8 @@ Then install dependencies, run `bun run typecheck`, `bun run test` and `bun run 
 | `src/renderer/src/assets/trackers/desigaane.png` | DesiGaane icon |
 | `src/shared/upload/branding.ts` | The "Uploaded with Avaroha" credit line (logo + link) |
 | `src/renderer/src/assets/avaroha-logo.png`, `src/renderer/src/assets/fonts/rozha-one.woff2`, `src/renderer/src/assets/fonts/OFL.txt` | Sidebar logo, the अवरोह wordmark font and its licence |
+| `src/main/core/tools/trackers/desigaane.ts` | DesiGaane client: `token ` key prefix, 5 requests per 10 s, RED's release types |
+| `src/main/core/tools/trackers/uploadRecovery.ts`, `src/main/core/tools/trackers/__tests__/uploadRecovery.test.ts` | Duplicate-safe uploads: hash lookup, one POST, recheck after an unclear result; retries keep the first piece length |
 | `NOTICE`, `CLAUDE.md` (`@AGENTS.md`), `.gitattributes` | Credit to Gravlax; Claude Code reads AGENTS.md; `merge=ours` for the changelog and release manifest |
 
 ## Gravlax files changed by Avaroha
@@ -86,6 +88,13 @@ Then install dependencies, run `bun run typecheck`, `bun run test` and `bun run 
 | `src/main/core/startup/tasks.ts` | `backup-pre-v2-config` task, first in the list | Runs before anything can rewrite the config |
 | `src/main/core/appdata/workspace.ts`, `src/main/core/fileChecks/structure.ts` | `.avaroha-*` file names | See "Names kept" above |
 | `src/renderer/src/components/TrackerIcon.tsx` | DG icon | DesiGaane |
+| `src/main/core/tools/trackers/types.ts`, `src/main/core/tools/trackers/gazelle.ts` | `apiKeyPrefix` option; `UploadOutcomeUnclearError`, `ApiKeyRequiredError`; uploads POST once via `uploadPost`; unreadable bodies and upload results count as unclear | DG's `token <key>` header; Gravlax retried upload POSTs up to 5 times, which can create duplicates |
+| `src/main/core/tools/trackers/orpheus.ts` | `ApiKeyRequiredError` for endpoints that need a token | Session-only OPS users upload without hash lookups instead of being blocked |
+| `src/main/core/tools/trackers/factory.ts` | `upload` goes through `withUploadRecovery` | Covers every tracker and upload path |
+| `src/main/core/tools/trackers/index.ts`, `src/main/core/tools/trackers/health.ts` | Tracker ID → factory map (`createTracker`), used by `createTrackers` and the Settings Test button | Gravlax's RED/OPS ternary would test DG as an OPS client |
+| `src/main/services/uploadSubmit.ts` | Retries reuse the previous torrent's piece length | Same info hash, so the duplicate check still finds an earlier upload |
+| `src/shared/upload/mixedAudio.ts` | DG gets RED's mixed-audio advice | DesiGaane |
+| `src/renderer/src/screens/upload/steps/UploadStep.tsx`, `src/renderer/src/screens/upload/GroupSuggestions.tsx` | "Enable one in Settings → Trackers" | Not only Redacted and Orpheus |
 | `electron-builder.yml` | `appId`, `productName`, `publish`; `extraResources` adds LICENSE and the Rozha One OFL | Install identity (see "Names kept"); licences ship with the app |
 | `package.json`, `bun.lock` | `name`, `version`, `author`, `homepage`, `repository`, `bugs`; the lockfile's root name | Install identity; keep Avaroha's `version` on every merge |
 | `LICENSE` | Second copyright line for viseriondragon | MIT, Gravlax's text otherwise unchanged |
@@ -99,7 +108,7 @@ Then install dependencies, run `bun run typecheck`, `bun run test` and `bun run 
 | `CHANGELOG.md` | Started fresh (`merge=ours`) | Gravlax's entries link to Gravlax PRs |
 | `CONTRIBUTING.md`, `AGENTS.md` | Avaroha wording; AGENTS.md gains an "Avaroha on top of Gravlax" section | Same rules for people and agents |
 | Tests that pin the footer or renamed strings: `src/shared/upload/__tests__/{releaseDescription,mixedAudio}.test.ts`, `src/main/core/tools/{upload,transcode}/__tests__/descriptions.test.ts`, `src/main/core/uploadflow/__tests__/uploadReport.test.ts`, `src/main/services/__tests__/{uploadSession,updateCheck,uploadSessionStaleness,workspaceConfigService}.test.ts`, `src/main/core/appdata/__tests__/workspace.test.ts`, `src/main/core/tools/metadata/__tests__/musicbrainz.test.ts` | Avaroha strings | Follow the branding changes |
-| Tests that list every tracker or build a whole config: `src/shared/__tests__/{trackers,ipc}.test.ts`, `src/shared/config/__tests__/{imageHosts,trackers}.test.ts`, `src/main/core/appdata/__tests__/uploadStats.test.ts`, `src/main/core/tools/trackers/__tests__/health.test.ts` | DG rows, provider fields | Follow the tracker and config changes |
+| Tests that list every tracker or build a whole config: `src/shared/__tests__/{trackers,ipc}.test.ts`, `src/shared/config/__tests__/{imageHosts,trackers}.test.ts`, `src/main/core/appdata/__tests__/uploadStats.test.ts`, `src/main/core/tools/trackers/__tests__/{health,gazelle}.test.ts`, `src/shared/upload/__tests__/mixedAudio.test.ts` | DG rows and cases, provider fields | Follow the tracker and config changes |
 | Tests that name the marker files: `src/main/core/appdata/__tests__/workspace.test.ts`, `src/main/services/__tests__/{workspaceConfigService,uploadSessionWorkspace}.test.ts`, `src/main/core/tools/files/__tests__/apply.integration.test.ts` | `.avaroha-*` names | Follow the marker names |
 
 ## Upstream work to watch

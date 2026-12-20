@@ -3,6 +3,7 @@ import type { TrackerConfig } from '@shared/types/config'
 import { ORPHEUS_RELEASE_TYPES } from '@shared/upload/releaseTypes'
 import { createGazelleTracker } from './factory'
 import {
+  ApiKeyRequiredError,
   GazelleClient,
   RetryableError,
   TrackerLoginError,
@@ -219,7 +220,7 @@ export class OrpheusClient extends GazelleClient {
       const entry = this.budget.isCreditMode() ? this.budget.lookupAction(ajaxAction) : undefined
       if (entry) {
         if (entry.needToken && !usesApiKey) {
-          throw new TrackerRequestError(`Endpoint "${ajaxAction}" requires an API key`)
+          throw new ApiKeyRequiredError(`Endpoint "${ajaxAction}" requires an API key`)
         }
         await this.budget.waitForCredits(
           entry.cost,

@@ -58,6 +58,21 @@ export class RetryableError extends Error {
   }
 }
 
+/** The upload POST may have reached the tracker, but its result could not be read. */
+export class UploadOutcomeUnclearError extends Error {
+  constructor(message: string, options?: ErrorOptions) {
+    super(message, options)
+    this.name = 'UploadOutcomeUnclearError'
+  }
+}
+
+export class ApiKeyRequiredError extends TrackerRequestError {
+  constructor(message: string) {
+    super(message)
+    this.name = 'ApiKeyRequiredError'
+  }
+}
+
 export interface HttpResult {
   text: string
   url: string
@@ -121,6 +136,7 @@ export function encodeSessionCookie(value: string): string {
 
 export function authHeaders(options: {
   apiKey: string
+  apiKeyPrefix?: string
   sessionCookie: string
   preferApiKey: boolean
   userAgent: string
@@ -131,7 +147,7 @@ export function authHeaders(options: {
     'User-Agent': options.userAgent
   }
   if (usesApiKeyAuth(options.apiKey, options.preferApiKey)) {
-    headers.Authorization = options.apiKey
+    headers.Authorization = `${options.apiKeyPrefix ?? ''}${options.apiKey}`
   } else if (options.sessionCookie !== '') {
     headers.Cookie = `session=${encodeSessionCookie(options.sessionCookie)}`
   }
@@ -223,6 +239,7 @@ export class GazelleClient {
   readonly announceUrl: string
   readonly releaseTypes: Record<string, number>
   protected readonly apiKey: string
+  private readonly apiKeyPrefix: string
   protected readonly sessionCookie: string
   private readonly timeoutMs: number
   private readonly userAgent: string
@@ -244,6 +261,7 @@ export class GazelleClient {
     assertHTTPSURL(this.siteUrl, 'site URL')
     assertHTTPSURL(this.announceUrl, 'announce URL')
     this.apiKey = options.apiKey
+    this.apiKeyPrefix = options.apiKeyPrefix ?? ''
     this.sessionCookie = options.sessionCookie
     this.releaseTypes = options.releaseTypes
     this.timeoutMs = options.timeoutMs ?? 10_000
@@ -434,7 +452,7 @@ export class GazelleClient {
     const payload = cloneUploadData(data)
     payload.auth = this.account?.authkey ?? ''
 
-    const resp = await this.request('POST', `${this.siteUrl}/ajax.php`, {
+    const resp = await this.uploadPost(`${this.siteUrl}/ajax.php`, {
       query: { action: 'upload' },
       body: composeUploadFormData(files, payload),
       preferApiKey: true,
@@ -446,7 +464,7 @@ export class GazelleClient {
     try {
       envelope = JSON.parse(resp.text) as GazelleEnvelope<Record<string, unknown>>
     } catch {
-      throw new TrackerRequestError(resp.text || 'invalid JSON response')
+      throw new UploadOutcomeUnclearError(`invalid upload response: ${resp.text.slice(0, 200)}`)
     }
     if (envelope.status !== 'success') {
       throw new TrackerRequestError(String(envelope.error ?? resp.text))
@@ -474,7 +492,7 @@ export class GazelleClient {
       0
 
     if (!torrentId || !groupId) {
-      throw new TrackerRequestError(`API upload failed, response: ${resp.text}`)
+      throw new UploadOutcomeUnclearError(`API upload response has no torrent ID: ${resp.text.slice(0, 200)}`)
     }
 
     return { torrentId, groupId, filledRequestUrl }
@@ -504,7 +522,7 @@ export class GazelleClient {
         ? `${this.siteUrl}/upload.php?groupid=${groupId}`
         : `${this.siteUrl}/upload.php`
 
-    const resp = await this.request('POST', url, {
+    const resp = await this.uploadPost(url, {
       body: composeUploadFormData(files, payload),
       preferApiKey: false,
       timeoutMs: Math.max(this.timeoutMs, 30_000),
@@ -525,8 +543,8 @@ export class GazelleClient {
         return { torrentId, groupId: resolvedGroupId, filledRequestUrl: resp.url }
       } catch (err) {
         const message = extractHtmlErrorMessage(resp.text) ?? resp.text
-        throw new TrackerRequestError(
-          `Request fill failed: ${message}`,
+        throw new UploadOutcomeUnclearError(
+          `Request fill result unreadable: ${message.slice(0, 200)}`,
           { cause: err instanceof Error ? err : undefined }
         )
       }
@@ -535,8 +553,8 @@ export class GazelleClient {
     try {
       return this.parseMostRecentTorrentAndGroupIdFromGroupPage(resp.text)
     } catch (err) {
-      throw new TrackerRequestError(
-        `Site upload failed, response text: ${resp.text}`,
+      throw new UploadOutcomeUnclearError(
+        'Could not read the upload result from the site page',
         { cause: err instanceof Error ? err : undefined }
       )
     }
@@ -603,6 +621,28 @@ export class GazelleClient {
       throw new TrackerRequestError(
         `Failed to report torrent for lossy master: unexpected redirect to ${resp.url} (status ${resp.status})`
       )
+    }
+  }
+
+  /**
+   * Sends an upload once. A retry could create a duplicate, so failures that
+   * may have happened after the tracker got the upload are reported as unclear.
+   */
+  private async uploadPost(
+    url: string,
+    options: {
+      query?: Record<string, string>
+      body: FormData
+      preferApiKey: boolean
+      timeoutMs: number
+      signal?: AbortSignal
+    }
+  ): Promise<HttpResult> {
+    try {
+      return await this.request('POST', url, { ...options, maxAttempts: 1 })
+    } catch (err) {
+      if (err instanceof RetryableError) throw new UploadOutcomeUnclearError(err.message, { cause: err })
+      throw err
     }
   }
 
@@ -720,6 +760,7 @@ export class GazelleClient {
     const endpoint = trackerEndpoint(parsed)
     const headers = authHeaders({
       apiKey: this.apiKey,
+      apiKeyPrefix: this.apiKeyPrefix,
       sessionCookie: this.sessionCookie,
       preferApiKey: options.preferApiKey,
       userAgent: this.userAgent
@@ -758,7 +799,12 @@ export class GazelleClient {
       })
     }
 
-    const text = await response.text()
+    let text: string
+    try {
+      text = await response.text()
+    } catch (err) {
+      throw new RetryableError('response body unreadable', { cause: err instanceof Error ? err : undefined })
+    }
     const contentType = response.headers.get('content-type') ?? ''
     const kind = responseKind(contentType, text)
     const serverError = [500, 502, 503, 504].includes(response.status)

@@ -28,6 +28,8 @@ export interface GazelleClientOptions {
   siteUrl: string
   announceUrl: string
   apiKey: string
+  /** Sent before the API key in the Authorization header, e.g. `token `. */
+  apiKeyPrefix?: string
   sessionCookie: string
   releaseTypes: Record<string, number>
   rateLimits: TrackerRateLimits

@@ -232,4 +232,22 @@ describe('testTrackerConnection', () => {
       testTrackerConnection('redacted', { ...tracker, sessionCookie: '' })
     ).resolves.toEqual({ ok: true, detail: 'API verified (no session cookie)' })
   })
+
+  it('tests DesiGaane with its own client and token header', async () => {
+    const calls = stubFetch((headers) => headers.get('Authorization') === 'token dg-key'
+      ? { status: 200, text: okIndex() }
+      : { status: 200, text: JSON.stringify({ status: 'failure', error: 'bad credentials' }) })
+
+    await expect(
+      testTrackerConnection('desigaane', {
+        enabled: true,
+        siteUrl: 'dg.example',
+        announceUrl: 'announce.dg.example',
+        apiKey: 'dg-key',
+        sessionCookie: '',
+        coverImageHost: ''
+      })
+    ).resolves.toEqual({ ok: true, detail: 'API verified (no session cookie)' })
+    expect(calls).toHaveBeenCalledTimes(1)
+  })
 })

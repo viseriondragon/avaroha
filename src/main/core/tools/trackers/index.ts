@@ -1,6 +1,7 @@
-import type { Config } from '@shared/types/config'
+import type { Config, TrackerConfig } from '@shared/types/config'
 import { UPLOAD_TRACKER_IDS, trackerName } from '@shared/trackers'
 import type { TrackerAuthMode } from '@shared/upload/validation'
+import { createDesigaaneTracker } from './desigaane'
 import type { GazelleClient } from './gazelle'
 import { createOrpheusTracker } from './orpheus'
 import { createRedactedTracker } from './redacted'
@@ -53,12 +54,29 @@ export function trackerDefinitions(cfg: Config): TrackerDefinition[] {
   }))
 }
 
+const TRACKER_FACTORIES: Record<
+  TrackerId,
+  (cfg: TrackerConfig, timeoutMs?: number, beforeRequest?: () => void) => Tracker
+> = {
+  redacted: createRedactedTracker,
+  orpheus: createOrpheusTracker,
+  desigaane: createDesigaaneTracker
+}
+
+export function createTracker(
+  id: TrackerId,
+  cfg: TrackerConfig,
+  timeoutMs?: number,
+  beforeRequest?: () => void
+): Tracker {
+  return TRACKER_FACTORIES[id](cfg, timeoutMs, beforeRequest)
+}
+
 export function createTrackers(cfg: Config, beforeRequest?: (id: TrackerId) => void): Tracker[] {
   const timeoutMs = Math.max(1, cfg.metadataProviders.requestTimeoutSeconds || 10) * 1000
-  return [
-    createRedactedTracker(cfg.trackers.redacted, timeoutMs, () => beforeRequest?.('redacted')),
-    createOrpheusTracker(cfg.trackers.orpheus, timeoutMs, () => beforeRequest?.('orpheus'))
-  ]
+  return UPLOAD_TRACKER_IDS.map((id) =>
+    createTracker(id, cfg.trackers[id], timeoutMs, () => beforeRequest?.(id))
+  )
 }
 
 export function createEnabledTrackers(cfg: Config, beforeRequest?: (id: TrackerId) => void): Tracker[] {

@@ -418,7 +418,7 @@ export function GroupSuggestions(props: {
 
       <Show when={enabledTrackers().length === 0}>
         <Callout tone="warning">
-          No trackers enabled. Enable Redacted and/or Orpheus in Settings → Trackers.
+          No trackers enabled. Enable one in Settings → Trackers.
         </Callout>
       </Show>
 

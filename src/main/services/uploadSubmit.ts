@@ -9,6 +9,7 @@ import type {
 } from '@shared/types'
 import { uploadWorkspaceRootForPath } from '@main/core/appdata/workspace'
 import { createTrackers, type Tracker } from '@main/core/tools/trackers'
+import { previousPieceLength } from '@main/core/tools/trackers/uploadRecovery'
 import {
   createTorrent,
   torrentFileName,
@@ -191,7 +192,7 @@ async function uploadOneFormat(
     announceUrl: tracker.client.announce,
     source,
     createdBy: `create-torrent`,
-    pieceLength: pieceSizeBytes(cfg.workflow.torrentPieceSize),
+    pieceLength: (await previousPieceLength(submission.torrentPath)) ?? pieceSizeBytes(cfg.workflow.torrentPieceSize),
     approvedPaths: options.approvedStructurePaths ?? [],
     signal
   })

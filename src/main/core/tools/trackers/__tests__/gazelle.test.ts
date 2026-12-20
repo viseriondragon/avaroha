@@ -81,6 +81,18 @@ describe('authHeaders', () => {
     ).toMatchObject({ Authorization: 'key' })
   })
 
+  it('puts a tracker-specific prefix before the API key', () => {
+    expect(
+      authHeaders({
+        apiKey: 'key',
+        apiKeyPrefix: 'token ',
+        sessionCookie: 'cookie',
+        preferApiKey: true,
+        userAgent: 'test-client/1.0'
+      })
+    ).toMatchObject({ Authorization: 'token key' })
+  })
+
   it('uses session cookie when API key not preferred or missing', () => {
     expect(
       authHeaders({

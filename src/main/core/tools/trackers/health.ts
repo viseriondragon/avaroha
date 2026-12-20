@@ -8,13 +8,12 @@ import {
   type TrackerAuthMode
 } from '@shared/upload/validation'
 import {
+  createTracker,
   createTrackers,
   trackerDefinitions,
   type Tracker,
   type TrackerDefinition
 } from './index'
-import { createOrpheusTracker } from './orpheus'
-import { createRedactedTracker } from './redacted'
 import { diagnosticError, logDiagnostic } from '@main/core/diagnosticLog'
 import { trackerHealthStore } from '@main/services/trackerHealthStore'
 
@@ -167,10 +166,7 @@ export async function testTrackerConnection(
     siteUrl,
     announceUrl: normalizeTrackerHost(rawConfig.announceUrl)
   }
-  const tracker =
-    trackerId === 'redacted'
-      ? createRedactedTracker(normalized, timeoutMs)
-      : createOrpheusTracker(normalized, timeoutMs)
+  const tracker = createTracker(trackerId, normalized, timeoutMs)
 
   const modes: TrackerAuthMode[] = [
     ...(hasApi ? (['api'] as const) : []),

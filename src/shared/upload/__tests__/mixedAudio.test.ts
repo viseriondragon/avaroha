@@ -32,6 +32,14 @@ describe('mixed WEB tracker guidance', () => {
     expect(guidance).toContain('Use Avaroha’s lossy-master report only for an actual lossy master')
   })
 
+  it('gives DG the same advice as RED', () => {
+    expect(mixedWebTrackerGuidance('WEB', mixed, ['desigaane'])).toContain('DG staff may request them')
+    expect(mixedWebTrackerGuidance('WEB', mixed, ['redacted', 'desigaane'])).toContain('RED and DG staff')
+    expect(mixedWebTrackerGuidance('WEB', mixed, ['desigaane', 'orpheus'])).toContain(
+      'album information for DG. Submit that proof directly'
+    )
+  })
+
   it('stays hidden for CDs and uniform WEB releases', () => {
     expect(mixedWebTrackerGuidance('CD', mixed, ['redacted'])).toBeNull()
     expect(mixedWebTrackerGuidance('WEB', { ...mixed, mixedBitDepth: false, mixedSampleRate: false }, ['redacted'])).toBeNull()

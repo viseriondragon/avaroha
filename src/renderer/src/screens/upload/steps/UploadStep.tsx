@@ -576,7 +576,7 @@ export function UploadStep(props: {
           when={enabledTrackers().length > 0}
           fallback={
             <Callout tone="warning">
-              No trackers enabled. Enable Redacted and/or Orpheus in Settings → Trackers.
+              No trackers enabled. Enable one in Settings → Trackers.
             </Callout>
           }
         >
