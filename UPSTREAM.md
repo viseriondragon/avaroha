@@ -64,6 +64,7 @@ Then install dependencies, run `bun run typecheck`, `bun run test` and `bun run 
 
 | File | What |
 |---|---|
+| `src/main/core/startup/preV2Backup.ts` | Copies a 1.x `config.json` to `config.pre-v2.json` once, before v2 rewrites it |
 | `src/main/core/config/__tests__/avaroha1Config.test.ts` | A 1.x config loads, validates, saves and reloads without losing a setting |
 | `src/renderer/src/assets/trackers/desigaane.png` | DesiGaane icon |
 
@@ -79,6 +80,7 @@ Then install dependencies, run `bun run typecheck`, `bun run test` and `bun run 
 | `src/main/core/config/fields.ts` | DG and provider cases | Same fields as RED/OPS and Discogs |
 | `src/main/core/config/validate.ts` | Qobuz token required when Qobuz is on | Same rule as 1.x |
 | `src/shared/upload/naming.ts` | `FOLDER_KEYS` accepts `provider`, `bitDepth`, `sampleRate`, `bitDepthRate` | 1.x folder templates use them |
+| `src/main/core/startup/tasks.ts` | `backup-pre-v2-config` task, first in the list | Runs before anything can rewrite the config |
 | `src/main/core/appdata/workspace.ts`, `src/main/core/fileChecks/structure.ts` | `.avaroha-*` file names | See "Names kept" above |
 | `src/renderer/src/components/TrackerIcon.tsx` | DG icon | DesiGaane |
 | Tests that list every tracker or build a whole config: `src/shared/__tests__/{trackers,ipc}.test.ts`, `src/shared/config/__tests__/{imageHosts,trackers}.test.ts`, `src/main/core/appdata/__tests__/uploadStats.test.ts`, `src/main/core/tools/trackers/__tests__/health.test.ts` | DG rows, provider fields | Follow the tracker and config changes |
