@@ -75,7 +75,12 @@ function isOtherProviderHost(hostname: string): boolean {
     host === 'discogs.com' ||
     host.endsWith('.discogs.com') ||
     host === 'musicbrainz.org' ||
-    host.endsWith('.musicbrainz.org')
+    host.endsWith('.musicbrainz.org') ||
+    host.endsWith('.apple.com') ||
+    host === 'tidal.com' ||
+    host.endsWith('.tidal.com') ||
+    host === 'qobuz.com' ||
+    host.endsWith('.qobuz.com')
   )
 }
 

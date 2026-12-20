@@ -142,6 +142,16 @@ export function sections(): SectionMetadata[] {
           sensitive: true,
           description: 'Personal access token from your Discogs developer settings.'
         },
+        { name: 'appleMusic.enabled', label: 'Apple Music enabled', type: 'bool' },
+        { name: 'tidal.enabled', label: 'Tidal enabled', type: 'bool' },
+        { name: 'qobuz.enabled', label: 'Qobuz enabled', type: 'bool' },
+        {
+          name: 'qobuz.token',
+          label: 'Qobuz auth token',
+          type: 'string',
+          sensitive: true,
+          description: 'The user_auth_token of a Qobuz web-player session.'
+        },
         { name: 'requestTimeoutSeconds', label: 'Request timeout seconds', type: 'number' }
       ]
     },

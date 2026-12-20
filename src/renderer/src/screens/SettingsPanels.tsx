@@ -524,6 +524,8 @@ export function MetadataProvidersPanel(props: {
 }) {
   const tokenIssue = (): ValidationIssue | undefined =>
     props.issues.find((i) => i.field === 'discogs.token')
+  const qobuzTokenIssue = (): ValidationIssue | undefined =>
+    props.issues.find((i) => i.field === 'qobuz.token')
   const timeoutIssue = (): ValidationIssue | undefined =>
     props.issues.find((i) => i.field === 'requestTimeoutSeconds')
 
@@ -586,6 +588,53 @@ export function MetadataProvidersPanel(props: {
                     ...props.config,
                     discogs: { ...props.config.discogs, token }
                   })
+                }
+              />
+            </Field>
+          </Show>
+        </div>
+
+        <ToggleField
+          on={props.config.appleMusic.enabled}
+          icon={<ProviderIcon provider="appleMusic" size={16} />}
+          label="Apple Music"
+          onChange={(enabled) => props.onChange({ ...props.config, appleMusic: { enabled } })}
+        />
+
+        <ToggleField
+          on={props.config.tidal.enabled}
+          icon={<ProviderIcon provider="tidal" size={16} />}
+          label="Tidal"
+          onChange={(enabled) => props.onChange({ ...props.config, tidal: { enabled } })}
+        />
+
+        <div class="flex flex-col gap-3 min-w-0">
+          <ToggleField
+            on={props.config.qobuz.enabled}
+            icon={<ProviderIcon provider="qobuz" size={16} />}
+            label="Qobuz"
+            onChange={(enabled) =>
+              props.onChange({ ...props.config, qobuz: { ...props.config.qobuz, enabled } })
+            }
+          />
+
+          <Show when={props.config.qobuz.enabled || Boolean(qobuzTokenIssue())}>
+            <Field
+              label="Auth token"
+              for="meta-qobuz-token"
+              indent
+              issue={qobuzTokenIssue()}
+              hint="The user_auth_token of a Qobuz web-player session."
+            >
+              <SensitiveInput
+                id="meta-qobuz-token"
+                label="Qobuz token"
+                value={props.config.qobuz.token}
+                invalid={Boolean(qobuzTokenIssue())}
+                revealed={Boolean(props.revealed['metadataProviders.qobuz.token'])}
+                onReveal={() => props.onReveal('qobuz.token')}
+                onInput={(token) =>
+                  props.onChange({ ...props.config, qobuz: { ...props.config.qobuz, token } })
                 }
               />
             </Field>

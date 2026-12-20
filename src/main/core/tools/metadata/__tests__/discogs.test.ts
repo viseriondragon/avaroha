@@ -30,13 +30,19 @@ describe('Discogs provider', () => {
       { name: 'MusicBrainz', enabled: true },
       { name: 'Deezer', enabled: true },
       { name: 'Bandcamp', enabled: true },
-      { name: 'Discogs', enabled: false }
+      { name: 'Discogs', enabled: false },
+      { name: 'Apple Music', enabled: true },
+      { name: 'Tidal', enabled: true },
+      { name: 'Qobuz', enabled: false }
     ])
     expect(createProviders(config).map((provider) => provider.name)).toEqual([
       'MusicBrainz',
       'Deezer',
       'Bandcamp',
-      'Discogs'
+      'Discogs',
+      'Apple Music',
+      'Tidal',
+      'Qobuz'
     ])
   })
 

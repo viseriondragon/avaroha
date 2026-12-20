@@ -1,10 +1,13 @@
 import type { Config } from '@shared/types/config'
 import type { Provider } from './base'
+import { APPLE_MUSIC_NAME, createAppleMusicProvider } from './appleMusic'
 import { BANDCAMP_NAME, createBandcampProvider } from './bandcamp'
 import { createDeezerProvider, DEEZER_NAME } from './deezer'
 import { createDiscogsProvider, DISCOGS_NAME } from './discogs'
 import { timeoutMsFromConfig } from './http'
 import { createMusicBrainzProvider, MUSICBRAINZ_NAME } from './musicbrainz'
+import { createQobuzProvider, QOBUZ_NAME } from './qobuz'
+import { createTidalProvider, TIDAL_NAME } from './tidal'
 
 export interface ProviderDefinition {
   name: string
@@ -19,7 +22,10 @@ export function providerDefinitions(cfg: Config): ProviderDefinition[] {
     { name: MUSICBRAINZ_NAME, enabled: m.musicBrainz.enabled, settings: m.musicBrainz },
     { name: DEEZER_NAME, enabled: m.deezer.enabled, settings: m.deezer },
     { name: BANDCAMP_NAME, enabled: m.bandcamp.enabled, settings: m.bandcamp },
-    { name: DISCOGS_NAME, enabled: m.discogs.enabled, settings: m.discogs }
+    { name: DISCOGS_NAME, enabled: m.discogs.enabled, settings: m.discogs },
+    { name: APPLE_MUSIC_NAME, enabled: m.appleMusic.enabled, settings: m.appleMusic },
+    { name: TIDAL_NAME, enabled: m.tidal.enabled, settings: m.tidal },
+    { name: QOBUZ_NAME, enabled: m.qobuz.enabled, settings: m.qobuz }
   ]
 }
 
@@ -29,6 +35,9 @@ export function createProviders(cfg: Config): Provider[] {
     createMusicBrainzProvider(timeoutMs),
     createDeezerProvider(timeoutMs),
     createBandcampProvider(timeoutMs),
-    createDiscogsProvider(cfg.metadataProviders.discogs.token, timeoutMs)
+    createDiscogsProvider(cfg.metadataProviders.discogs.token, timeoutMs),
+    createAppleMusicProvider(timeoutMs),
+    createTidalProvider(timeoutMs),
+    createQobuzProvider(cfg.metadataProviders.qobuz.token, timeoutMs)
   ]
 }

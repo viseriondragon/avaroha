@@ -73,6 +73,8 @@ Then install dependencies, run `bun run typecheck`, `bun run test` and `bun run 
 | `src/main/core/tools/trackers/uploadRecovery.ts`, `src/main/core/tools/trackers/__tests__/uploadRecovery.test.ts` | Duplicate-safe uploads: hash lookup, one POST, recheck after an unclear result; retries keep the first piece length |
 | `src/shared/upload/namingTokens.ts`, `src/shared/upload/__tests__/namingTokens.test.ts` | `{provider}`, `{bitDepth}`, `{sampleRate}`, `{bitDepthRate}`; transcode names swap `24Bit-96-kHz`-style tokens; empty fields close up inside `{…}` |
 | `src/renderer/src/screens/upload/steps/ProviderPicker.tsx` | WEB provider picker on File checks |
+| `src/main/core/tools/metadata/{appleMusic,tidal,qobuz}.ts`, `src/main/core/tools/metadata/__tests__/storeProviders.test.ts` | Apple Music (iTunes API), Tidal and Qobuz (web-player credentials) metadata providers |
+| `src/renderer/src/assets/providers/{apple-music,tidal,qobuz}.svg` | Their icons |
 | `NOTICE`, `CLAUDE.md` (`@AGENTS.md`), `.gitattributes` | Credit to Gravlax; Claude Code reads AGENTS.md; `merge=ours` for the changelog and release manifest |
 
 ## Gravlax files changed by Avaroha
@@ -91,6 +93,12 @@ Then install dependencies, run `bun run typecheck`, `bun run test` and `bun run 
 | `src/shared/types/upload.ts`, `src/main/core/uploadflow/{state,snapshot}.ts`, `src/shared/ipc.ts`, `src/main/ipc.ts`, `src/preload/index.ts`, `src/main/services/uploadSession.ts` | Optional `provider` in the draft and snapshot; `setProvider` | WEB provider picker |
 | `src/main/services/{uploadSession,uploadSessionFileChanges}.ts`, `src/renderer/src/screens/upload/steps/TagsStep.tsx` | Pass `provider` to `buildFilesRenamePlan` | `{provider}` in folder names |
 | `src/renderer/src/screens/upload/steps/FileChecksStep.tsx` | Shows `ProviderPicker` for WEB releases | WEB provider picker |
+| `src/main/core/tools/metadata/providers.ts` | Registers Apple Music, Tidal and Qobuz | Metadata providers from 1.x |
+| `src/main/core/tools/metadata/bandcamp.ts` | `isOtherProviderHost` also excludes Apple, Tidal and Qobuz hosts | Bandcamp claimed their `/album/<slug>` links |
+| `src/shared/upload/albumDescription.ts` | `KNOWN_PROVIDERS` recognises Apple Music links | Source label in descriptions |
+| `src/renderer/src/screens/SettingsPanels.tsx`, `src/shared/config/sections.ts` | Apple Music, Tidal, Qobuz toggles and the Qobuz token field | Settings |
+| `src/renderer/src/components/ProviderIcon.tsx`, `src/renderer/src/assets/providers/{musicbrainz,deezer,bandcamp}.{png→svg}` | Avaroha's SVG icon set for all seven providers (Gravlax's Discogs SVG kept) | One icon style |
+| `src/main/core/tools/metadata/__tests__/discogs.test.ts` | Provider list includes the three new providers | Follows the registration |
 | `src/main/core/startup/tasks.ts` | `backup-pre-v2-config` task, first in the list | Runs before anything can rewrite the config |
 | `src/main/core/appdata/workspace.ts`, `src/main/core/fileChecks/structure.ts` | `.avaroha-*` file names | See "Names kept" above |
 | `src/renderer/src/components/TrackerIcon.tsx` | DG icon | DesiGaane |

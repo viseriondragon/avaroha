@@ -102,6 +102,7 @@ export const ALBUM_TEMPLATE_SCHEMA: TemplateFields = {
 }
 
 const KNOWN_PROVIDERS: Array<{ name: string; match: RegExp }> = [
+  { name: 'Apple Music', match: /(music|itunes)\.apple\.com/i },
   { name: 'Bandcamp', match: /bandcamp\.com/i },
   { name: 'Beatport', match: /beatport\.com/i },
   { name: 'Deezer', match: /deezer\.com/i },

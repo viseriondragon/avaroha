@@ -1,15 +1,21 @@
 import { Show } from 'solid-js'
 import type { JSX } from '@solidjs/web'
-import musicBrainzIcon from '../assets/providers/musicbrainz.png'
-import deezerIcon from '../assets/providers/deezer.png'
-import bandcampIcon from '../assets/providers/bandcamp.png'
+import musicBrainzIcon from '../assets/providers/musicbrainz.svg'
+import deezerIcon from '../assets/providers/deezer.svg'
+import bandcampIcon from '../assets/providers/bandcamp.svg'
 import discogsIcon from '../assets/providers/discogs.svg'
+import appleMusicIcon from '../assets/providers/apple-music.svg'
+import tidalIcon from '../assets/providers/tidal.svg'
+import qobuzIcon from '../assets/providers/qobuz.svg'
 
 const ICONS: Record<string, string> = {
   musicbrainz: musicBrainzIcon,
   deezer: deezerIcon,
   bandcamp: bandcampIcon,
-  discogs: discogsIcon
+  discogs: discogsIcon,
+  applemusic: appleMusicIcon,
+  tidal: tidalIcon,
+  qobuz: qobuzIcon
 }
 
 function key(name: string): string {
