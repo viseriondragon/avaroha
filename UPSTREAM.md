@@ -51,9 +51,7 @@ Then install dependencies, run `bun run typecheck`, `bun run test` and `bun run 
 
 release-please runs on every push to `main` and opens a release pull request from the Conventional Commit messages. Merging it tags `vX.Y.Z`, builds the macOS, Windows and Linux installers into a draft release, and publishes it as "Avaroha vX.Y.Z" with the install notes on top.
 
-The repository needs **Settings → Actions → General → Workflow permissions → Read and write** and **Allow GitHub Actions to create and approve pull requests**.
-
-For the first release (2.0.0), `release-please-config.json` has `last-release-sha` (the adoption merge, so Gravlax's own history is left out of the changelog) and `release-as`. Remove both once 2.0.0 is published.
+The release jobs set their own write permissions. The repository needs only **Settings → Actions → General → Allow GitHub Actions to create and approve pull requests**.
 
 ## Rules for Avaroha changes
 

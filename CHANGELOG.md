@@ -22,7 +22,7 @@
 * keep Avaroha's names for saved uploads and quarantined files ([54535ff](https://github.com/viseriondragon/avaroha/commit/54535ff258eaaf89bbfd0b854f124bddf397e3dc))
 * list the new folder fields and turn Tidal off by default ([d70313a](https://github.com/viseriondragon/avaroha/commit/d70313a30dd1ac6a3a25834b7cd911a23b33d386))
 
-## Changelog
+## Avaroha 1.x
 
 Release notes for Avaroha 1.x are on the
 [GitHub releases page](https://github.com/viseriondragon/avaroha/releases).
